@@ -1,0 +1,74 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "career-copilot"
+version = "1.0.0"
+description = "岗位搜索与定制简历生成：关键词确认 → 正规站优先搜索 → JD 解读 → 防幻觉简历"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Career Copilot" }]
+dependencies = [
+    "langchain-core>=1.0",
+    "langchain-openai>=1.0",
+    "langgraph>=1.0",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "python-dotenv>=1.0",
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "python-multipart>=0.0.9",
+    "openpyxl>=3.1",
+    "python-docx>=1.1",
+    "pdfplumber>=0.11",
+    "reportlab>=4.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "httpx>=0.27",
+    "ruff>=0.8",
+]
+# 简历模板图片 OCR（可选）
+ocr = [
+    "pytesseract>=0.3",
+    "Pillow>=10.0",
+]
+
+[project.scripts]
+career-copilot = "cli:main"
+
+[tool.setuptools.packages.find]
+include = ["career_copilot*", "web*"]
+
+[tool.setuptools.package-data]
+# 简历知识库与内置模板随包分发，安装后也能直接使用
+career_copilot = [
+    "knowledge/**/*.md",
+    "knowledge/**/*.json",
+    "knowledge/**/*.jsonl",
+    "knowledge/**/*.txt",
+    "knowledge/**/*.pdf",
+    "knowledge/**/*.png",
+    "knowledge/**/*.jpg",
+    "knowledge/**/*.jpeg",
+    "knowledge/**/*.webp",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E402"]

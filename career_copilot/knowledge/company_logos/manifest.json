@@ -1,0 +1,87 @@
+{
+  "douyin": {
+    "name": "抖音",
+    "file": "douyin.png",
+    "domain": "douyin.com"
+  },
+  "bilibili": {
+    "name": "哔哩哔哩",
+    "file": "bilibili.png",
+    "domain": "bilibili.com"
+  },
+  "alibaba": {
+    "name": "阿里巴巴",
+    "file": "alibaba.png",
+    "domain": "alibaba.com"
+  },
+  "baidu": {
+    "name": "百度",
+    "file": "baidu.png",
+    "domain": "baidu.com"
+  },
+  "netease": {
+    "name": "网易",
+    "file": "netease.png",
+    "domain": "163.com"
+  },
+  "kuaishou": {
+    "name": "快手",
+    "file": "kuaishou.png",
+    "domain": "kuaishou.com"
+  },
+  "xiaomi": {
+    "name": "小米",
+    "file": "xiaomi.png",
+    "domain": "mi.com"
+  },
+  "microsoft": {
+    "name": "微软",
+    "file": "microsoft.png",
+    "domain": "microsoft.com"
+  },
+  "amazon": {
+    "name": "Amazon",
+    "file": "amazon.png",
+    "domain": "amazon.com"
+  },
+  "ctrip": {
+    "name": "携程",
+    "file": "ctrip.png",
+    "domain": "ctrip.com"
+  },
+  "xiaohongshu": {
+    "name": "小红书",
+    "file": "xiaohongshu.png",
+    "domain": "xiaohongshu.com"
+  },
+  "dji": {
+    "name": "大疆",
+    "file": "dji.png",
+    "domain": "dji.com"
+  },
+  "bytedance": {
+    "name": "字节跳动",
+    "file": "bytedance.png",
+    "domain": "bytedance.com"
+  },
+  "tencent": {
+    "name": "腾讯",
+    "file": "tencent.png",
+    "domain": "tencent.com"
+  },
+  "meituan": {
+    "name": "美团",
+    "file": "meituan.png",
+    "domain": "meituan.com"
+  },
+  "jd": {
+    "name": "京东",
+    "file": "jd.png",
+    "domain": "jd.com"
+  },
+  "huawei": {
+    "name": "华为",
+    "file": "huawei.png",
+    "domain": "huawei.com"
+  }
+}

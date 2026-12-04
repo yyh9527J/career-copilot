@@ -1,0 +1,2041 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Career Copilot · 岗位搜索与简历定制</title>
+  <style>
+    :root { --bg:#f6f7f9; --card:#fff; --text:#1f2329; --muted:#646a73; --brand:#2563eb; --line:#e5e6eb; --green:#0f9d58; --amber:#d48806; --rail:#ebedf0; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; overflow: hidden; }
+    header { height: 52px; background: var(--card); border-bottom: 1px solid var(--line); padding: 0 20px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+    header .brand { font-size: 15px; font-weight: 600; }
+    .header-btn { background: none; border: 0.5px solid var(--line); border-radius: 6px; padding: 6px 12px; font-size: 13px; color: var(--muted); cursor: pointer; width: auto; margin: 0; }
+    .header-btn:hover { border-color: var(--brand); color: var(--brand); }
+    .app-shell { display: flex; height: calc(100vh - 52px); overflow: hidden; }
+    .rail { width: 48px; background: var(--rail); border-right: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; padding: 12px 0; gap: 14px; flex-shrink: 0; }
+    .rail-icon { width: 32px; height: 32px; border-radius: 50%; background: #eef2ff; color: var(--brand); border: 0; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .rail-icon:hover { background: #dbe4ff; }
+    .rail-text { writing-mode: vertical-rl; font-size: 11px; color: var(--muted); letter-spacing: 3px; }
+    .rail-badge { margin-top: auto; background: #e8f5e9; color: var(--green); font-size: 11px; padding: 2px 8px; border-radius: 10px; }
+    .main { flex: 1; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+    .drawer-overlay { position: fixed; left: 0; top: 52px; right: 0; bottom: 0; background: rgba(0,0,0,0.18); z-index: 40; }
+    .drawer { position: fixed; left: 0; top: 52px; bottom: 0; width: 440px; background: var(--card); box-shadow: 2px 0 14px rgba(0,0,0,0.08); z-index: 41; display: flex; flex-direction: column; }
+    .drawer-head { padding: 14px 18px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .drawer-head span { font-size: 13px; font-weight: 600; }
+    .close-btn { background: none; border: 0; font-size: 22px; color: var(--muted); cursor: pointer; width: auto; padding: 0 4px; line-height: 1; }
+    .close-btn:hover { color: var(--text); }
+    .drawer-body { flex: 1; overflow-y: auto; padding: 14px 18px; }
+    .search-card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+    .search-card h2 { margin: 0 0 12px; font-size: 15px; }
+    .results-card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+    .results-body { flex: 1; overflow-y: auto; min-height: 0; }
+    label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 6px; }
+    textarea, input, select { width: 100%; border: 1px solid var(--line); border-radius: 6px; padding: 9px 11px; font: inherit; font-size: 14px; background: #fff; color: var(--text); }
+    textarea { resize: vertical; min-height: 80px; }
+    .row { display: flex; gap: 10px; }
+    .row > div { flex: 1; }
+    button { margin-top: 12px; width: 100%; background: var(--brand); color: #fff; border: 0; border-radius: 6px; padding: 10px; font-size: 15px; font-weight: 600; cursor: pointer; }
+    button.secondary { background: #eef2ff; color: var(--brand); }
+    button:disabled { opacity: .6; cursor: wait; }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .notice { font-size: 12px; color: var(--green); margin-top: 6px; }
+    .error { background: #fff1f0; color: #cf1322; padding: 10px; border-radius: 6px; font-size: 13px; margin-bottom: 10px; }
+    .meta { font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+    .tokens { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .token { font-size: 12px; padding: 3px 9px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; background: #fafbfc; }
+    .token:hover { border-color: var(--brand); color: var(--brand); }
+    .search-row { display: flex; gap: 8px; align-items: stretch; }
+    .search-row textarea { flex: 1; }
+    .search-row .parse-btn { width: auto; margin: 0; padding: 9px 14px; font-size: 13px; white-space: nowrap; align-self: stretch; }
+    .field-group { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+    .field-group:first-of-type { border-top: 0; padding-top: 0; }
+    .field-group label { color: var(--text); font-weight: 500; }
+    .req { color: var(--amber); font-size: 11px; font-weight: 400; margin-left: 4px; }
+    .repeat-card { background: #fafbfc; border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-top: 8px; }
+    .add-btn { width: auto; margin-top: 8px; padding: 6px 14px; font-size: 13px; }
+    .link-btn { background: none; border: 0; color: var(--amber); font-size: 12px; padding: 4px 0; margin-top: 4px; cursor: pointer; width: auto; text-align: left; }
+    .grad-fields { background: #f7f9ff; border-radius: 6px; padding: 10px; }
+    .grad-fields label { display: inline; font-weight: 400; }
+    .job { border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin-bottom: 12px; }
+    .job-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+    .job-head h3 { margin: 0; font-size: 16px; flex: 1 1 260px; }
+    .rank { font-size: 12px; color: var(--muted); }
+    .badge { font-size: 11px; padding: 2px 8px; border-radius: 10px; white-space: nowrap; }
+    .badge.trusted { background: #e8f5e9; color: var(--green); }
+    .badge.low { background: #fff7e6; color: var(--amber); }
+    .badge.demo { background: #fff7e6; color: var(--amber); }
+    .badge.unknown { background: #f2f3f5; color: var(--muted); }
+    .badge.warn { background: #fff7e6; color: #b45309; }
+    .badge.verdict-recommend { background: #dcfce7; color: #166534; }
+    .badge.verdict-ok { background: #e0e7ff; color: #3730a3; }
+    .badge.verdict-cautious { background: #fef3c7; color: #92400e; }
+    .badge.verdict-avoid { background: #fee2e2; color: #991b1b; }
+    .job-select { display: flex; align-items: center; gap: 7px; margin-top: 10px; font-size: 12px; color: var(--muted); }
+    .job-select input { width: auto; margin: 0; }
+    .job-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .job-actions button { width: auto; margin: 0; padding: 7px 14px; font-size: 13px; }
+    .selection-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; background: #f7f8fc; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; font-size: 12.5px; color: var(--muted); }
+    .selection-bar b { color: var(--brand); }
+    .selection-bar button { width: auto; margin: 0; padding: 7px 14px; font-size: 13px; }
+    .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: #172033; color: #fff; padding: 10px 18px; border-radius: 10px; font-size: 13px; z-index: 80; box-shadow: 0 12px 32px rgba(20,28,55,.28); max-width: 80vw; }
+    .score { font-size: 13px; font-weight: 600; color: var(--green); }
+    .job-meta { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 10px 0; font-size: 13px; }
+    .job-meta span { white-space: normal; }
+    .job-meta b { color: var(--muted); font-weight: 400; }
+    .job-link { background: #f7f9ff; border: 1px solid #dbe4ff; border-radius: 6px; padding: 10px 12px; margin: 10px 0; }
+    .job-link a { color: var(--brand); font-size: 14px; font-weight: 600; text-decoration: none; }
+    .job-link a:hover { text-decoration: underline; }
+    .job-link code { display: block; margin-top: 6px; font-size: 12px; color: var(--muted); word-break: break-all; white-space: normal; }
+    .job-section { margin-top: 10px; font-size: 13px; }
+    .job-section > b { display: block; color: var(--muted); font-weight: 600; margin-bottom: 4px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { font-size: 12px; padding: 2px 8px; background: #f2f3f5; border-radius: 4px; }
+    .chip.hit { background: #e8f5e9; color: var(--green); }
+    .chip.miss { background: #fff1f0; color: #cf1322; }
+    .job-section ul { margin: 4px 0 0; padding-left: 20px; }
+    .job-section li { margin-bottom: 2px; }
+    .job-section p { margin: 0; white-space: pre-wrap; word-break: break-word; }
+    .resume { white-space: pre-wrap; font-size: 13px; background: #fafbfc; border: 1px solid var(--line); border-radius: 8px; padding: 16px; max-height: 440px; overflow: auto; }
+    #panel-files a { display: inline-block; margin: 4px 8px 4px 0; padding: 6px 12px; background: #eef2ff; color: var(--brand); border-radius: 6px; font-size: 13px; text-decoration: none; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .tabs button { width: auto; margin: 0; padding: 6px 14px; font-size: 13px; background: #f0f1f3; color: var(--text); font-weight: 400; }
+    .tabs button.active { background: var(--brand); color: #fff; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .empty { color: var(--muted); font-size: 13px; padding: 20px 0; text-align: center; }
+    .site-list { display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; }
+    .site-list span { border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; }
+    .question-item { margin-top: 10px; }
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.35); z-index: 50; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .modal { background: var(--card); border-radius: 12px; width: 100%; max-width: 540px; max-height: 85vh; overflow-y: auto; padding: 20px 22px; }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .modal-head span { font-size: 15px; font-weight: 600; }
+    .key-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--line); gap: 12px; }
+    .key-row:last-child { border-bottom: 0; }
+    .key-name { font-size: 13px; font-weight: 500; }
+    .key-status { font-size: 12px; padding: 2px 8px; border-radius: 10px; display: inline-block; margin-top: 4px; }
+    .key-status.ok { background: #e8f5e9; color: var(--green); }
+    .key-status.miss { background: #fff7e6; color: var(--amber); }
+    .save-btn { width: auto; margin-top: 12px; padding: 8px 16px; }
+
+    /* Workspace visual refresh */
+    :root { --bg:#f3f5fb; --card:#fff; --text:#172033; --muted:#69758c; --brand:#5956d6; --brand-dark:#4441b8; --line:#e3e7f0; --green:#117a65; --amber:#a96300; --rail:#fff; --shadow:0 12px 36px rgba(32,43,80,.07); }
+    body { background: radial-gradient(circle at 8% 0%, #ebeaff 0, transparent 28%), radial-gradient(circle at 96% 12%, #e5f5ff 0, transparent 25%), var(--bg); font-family: Inter, "SF Pro Display", "Segoe UI", "Microsoft YaHei", sans-serif; letter-spacing: -.01em; }
+    header { height: 68px; padding: 0 28px; background: rgba(255,255,255,.86); backdrop-filter: blur(18px); border-bottom-color: rgba(218,223,236,.8); }
+    header .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; color: #fff; font-size: 13px; font-weight: 800; letter-spacing: -.04em; background: linear-gradient(145deg, #7673ed, #4946b9); box-shadow: 0 7px 18px rgba(89,86,214,.28); }
+    .brand-copy { display: flex; flex-direction: column; line-height: 1.25; }
+    .brand-copy strong { font-size: 15px; letter-spacing: -.02em; }
+    .brand-copy span { font-size: 11px; color: var(--muted); margin-top: 3px; font-weight: 400; }
+    .header-actions { display: flex; align-items: center; gap: 16px; }
+    .local-status { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); }
+    .local-status:before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #24ad88; box-shadow: 0 0 0 4px #e2f7f0; }
+    .header-btn { border: 1px solid var(--line); border-radius: 10px; padding: 8px 15px; background: #fff; color: var(--text); font-weight: 600; box-shadow: 0 2px 6px rgba(30,40,70,.03); }
+    .profile-header { display: none; }
+    .app-shell { height: calc(100vh - 68px); }
+    .rail { width: 64px; background: rgba(255,255,255,.7); border-right-color: rgba(218,223,236,.8); padding-top: 22px; gap: 16px; }
+    .rail-icon { width: 38px; height: 38px; border-radius: 12px; background: #ededff; color: var(--brand); font-size: 14px; box-shadow: inset 0 0 0 1px #e1e0fb; }
+    .rail-text { font-size: 10px; letter-spacing: 3px; }
+    .rail-badge { background: #e6f6f1; margin-bottom: 18px; }
+    .main { display: grid; grid-template-columns: minmax(330px, 390px) minmax(0, 1fr); align-items: start; gap: 22px; padding: 24px 26px 28px 22px; }
+    .search-card, .results-card { border: 1px solid rgba(222,226,238,.9); border-radius: 20px; box-shadow: var(--shadow); }
+    .search-card { padding: 24px; position: sticky; top: 0; max-height: calc(100vh - 116px); overflow-y: auto; scrollbar-width: thin; }
+    .search-card h1 { margin: 5px 0 8px; font-size: 25px; line-height: 1.25; letter-spacing: -.045em; }
+    .eyebrow { color: var(--brand); font-size: 11px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; }
+    .lead { margin: 0 0 20px; color: var(--muted); font-size: 13px; line-height: 1.65; }
+    .step-label { display: flex; align-items: center; gap: 8px; margin: 19px 0 9px; color: var(--text); font-size: 12px; font-weight: 700; }
+    .step-label span { display: grid; place-items: center; width: 23px; height: 23px; border-radius: 8px; color: var(--brand); background: #efefff; font-size: 10px; }
+    .search-row { gap: 8px; }
+    .search-row textarea { min-height: 92px; background: #fafbfe; }
+    .search-row .parse-btn { border-radius: 11px; padding: 10px 12px; background: #efefff; color: var(--brand); font-weight: 700; }
+    textarea, input, select { border-color: #dfe4ee; border-radius: 10px; padding: 10px 12px; transition: border-color .18s, box-shadow .18s, background .18s; }
+    textarea:focus, input:focus, select:focus { outline: 0; border-color: #9290e5; box-shadow: 0 0 0 3px rgba(89,86,214,.1); background: #fff; }
+    input::placeholder, textarea::placeholder { color: #a0a9ba; }
+    label { color: #667188; font-size: 12px; }
+    .row { gap: 9px; }
+    button { border-radius: 11px; transition: transform .18s, box-shadow .18s, background .18s; }
+    #run { margin-top: 18px; padding: 12px; background: linear-gradient(135deg, #6663e2, #504cc5); box-shadow: 0 8px 20px rgba(89,86,214,.22); font-size: 14px; }
+    #run:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 10px 24px rgba(89,86,214,.3); }
+    .notice { color: var(--brand); }
+    .search-settings { margin: 10px 0 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fafbfe; }
+    .search-settings summary { cursor: pointer; font-size: 12px; font-weight: 700; color: #475569; }
+    .search-settings .settings-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 12px; }
+    .search-settings .settings-line input { width: 84px; }
+    .search-settings .check-line { display: flex; align-items: center; gap: 6px; font-size: 12px; margin-top: 8px; }
+    .search-settings .check-line input { width: auto; }
+    .token { border-color: #dedcf7; background: #f6f5ff; color: #5a57bd; border-radius: 8px; }
+    .results-card { padding: 0; overflow: hidden; min-height: calc(100vh - 116px); }
+    .results-head { padding: 22px 24px 0; }
+    .results-head h2 { font-size: 17px; margin: 0; letter-spacing: -.03em; }
+    .results-head p { margin: 4px 0 16px; font-size: 12px; color: var(--muted); }
+    .results-card > .error, .results-card > .warning, .results-card > .meta { margin-left: 24px; margin-right: 24px; }
+    .results-card > .tabs { margin: 0 24px; padding: 5px; gap: 3px; background: #f1f3f8; border-radius: 12px; }
+    .tabs button { border-radius: 8px; padding: 8px 14px; background: transparent; color: #69748a; font-size: 12px; }
+    .tabs button.active { background: #fff; color: var(--brand); box-shadow: 0 2px 8px rgba(30,40,70,.08); font-weight: 700; }
+    .results-body { padding: 20px 24px 26px; }
+    .meta { padding: 12px 14px; background: #f7f8fc; border-radius: 10px; font-size: 12px; }
+    .job { border-color: #e2e6ef; border-radius: 15px; padding: 18px; margin-bottom: 14px; box-shadow: 0 2px 5px rgba(30,40,70,.02); transition: border-color .18s, box-shadow .18s; }
+    .job:hover { border-color: #cfcde9; box-shadow: 0 8px 24px rgba(35,44,80,.06); }
+    .job-head h3 { font-size: 16px; letter-spacing: -.025em; }
+    .badge { border-radius: 7px; padding: 3px 8px; }
+    .badge.new { background: #dcfce7; color: #166534; }
+    .badge.seen { background: #f1f5f9; color: #64748b; }
+    .badge.fb-status { background: #fef3c7; color: #92400e; }
+    .template-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .template-card { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; cursor: pointer; }
+    .template-card.selected { border-color: var(--brand); box-shadow: 0 0 0 2px rgba(89, 86, 214, .15); }
+    .template-card .t-thumb { height: 110px; background: #f6f7fb; display: grid; place-items: center; color: #94a3b8; font-size: 12px; }
+    .template-card .t-thumb img { width: 100%; height: 110px; object-fit: cover; object-position: top; display: block; }
+    .template-card .t-name { font-size: 12px; font-weight: 700; padding: 7px 9px 2px; }
+    .template-card .t-desc { font-size: 11px; color: #69758c; padding: 0 9px 9px; line-height: 1.4; }
+    .template-modal { max-width: 820px; width: 94%; max-height: 90vh; display: flex; flex-direction: column; }
+    #template-preview-body { min-height: 320px; overflow: auto; }
+    #template-preview-body iframe { width: 100%; height: 62vh; border: 0; background: #fff; }
+    #template-preview-body img { width: 100%; display: block; }
+    .job-link { background: #f7f7fd; border: 0; border-radius: 10px; }
+    .job-link a { color: var(--brand); }
+    .chip { border-radius: 7px; background: #f0f2f7; }
+    .score { color: var(--brand); }
+    .resume { background: #fff; border-color: #e0e4ee; border-radius: 12px; padding: 24px; line-height: 1.75; color: #2b3447; }
+    .resume-paper { --r-accent: #2563eb; --r-soft: #eef2ff; background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 26px 30px; color: #1f2937; font-size: 13.5px; line-height: 1.72; }
+    .resume-paper .r-head { background: transparent; border-left: 0; border-radius: 0; padding: 0; }
+    .resume-paper .r-name { font-size: 21px; font-weight: 700; color: #111827; margin: 0; line-height: 1.2; }
+    .resume-paper .r-meta { color: #6b7280; font-size: 12px; margin: 5px 0 0; }
+    .resume-paper .r-section { margin-top: 16px; }
+    .resume-paper .r-section > h3 { font-size: 14px; font-weight: 700; color: var(--r-accent); margin: 0 0 8px; padding: 3px 0 5px 9px; background: transparent; border-left: 3px solid var(--r-accent); border-bottom: 1px solid #dbeafe; border-radius: 0; }
+    .resume-paper.rule-sections .r-section > h3 { color: #111827; border-left: 0; border-bottom: 1px solid #9ca3af; padding-left: 0; }
+    .resume-paper .r-lead { color: #374151; margin: 4px 0; white-space: pre-wrap; }
+    .resume-paper .r-skills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+    .resume-paper .r-skill-groups { display: flex; flex-direction: column; gap: 4px; }
+    .resume-paper .r-skill-group { display: flex; gap: 8px; background: transparent; border-left: 0; border-bottom: 1px solid #f1f5f9; border-radius: 0; padding: 3px 0; font-size: 12.5px; }
+    .resume-paper .r-skill-group b { color: #111827; min-width: 110px; }
+    .resume-paper .r-chip { background: #f3f4f6; color: #374151; border-radius: 4px; padding: 2px 8px; font-size: 12px; }
+    .resume-paper .r-item { margin: 8px 0; background: transparent; border-left: 0; border-bottom: 1px solid #e5e7eb; border-radius: 0; padding: 4px 0 7px; }
+    .resume-paper .r-item-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .resume-paper .r-item-title { font-weight: 600; color: #1f2937; }
+    .resume-paper .r-badge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--r-soft); color: var(--r-accent); font-size: 11px; font-weight: 600; vertical-align: middle; }
+    .resume-paper .r-logo { display: inline-flex; width: 20px; height: 20px; border-radius: 4px; align-items: center; justify-content: center; font-size: 10.5px; font-weight: 700; margin-right: 6px; vertical-align: middle; line-height: 1; overflow: hidden; }
+    .resume-paper .r-company-tag { display: inline-flex; align-items: center; gap: 5px; background: var(--r-soft); border: 1px solid #dbeafe; border-radius: 5px; padding: 1px 7px 1px 3px; margin-right: 2px; color: #1f2937; }
+    .resume-paper .r-company-band { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; width: 100%; box-sizing: border-box; border: 1px solid; border-radius: 4px; padding: 4px 8px; }
+    .resume-paper .r-company-band .r-logo { width: 18px; height: 18px; margin-right: 3px; }
+    .resume-paper .r-company-band a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+    .resume-paper .r-company-tag .r-logo { width: 17px; height: 17px; margin-right: 0; }
+    .resume-paper .r-logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .resume-paper .r-item-period { color: #6b7280; font-size: 12px; white-space: nowrap; }
+    .resume-paper .r-bullets { margin: 3px 0 0; padding-left: 18px; }
+    .resume-paper .r-bullets li { margin: 1px 0; }
+    .resume-paper .r-tech { color: #6b7280; font-size: 12px; margin-top: 2px; }
+    .resume-paper .r-tech a { color: var(--r-accent); text-decoration: underline; text-underline-offset: 2px; }
+    .resume-paper .r-sep { color: var(--r-accent); font-weight: 600; margin: 0 5px; }
+    .resume-paper .r-award { color: #2563eb; border-bottom: 1px solid #bfdbfe; padding-bottom: 1px; margin-bottom: 2px; }
+    .resume-paper .r-suggest { margin-top: 16px; background: #f9fafb; border: 1px dashed #d1d5db; border-radius: 10px; padding: 10px 14px; }
+    .resume-paper .r-suggest > h3 { color: #6b7280; border-bottom-color: #d1d5db; }
+    .resume-paper .r-suggest ul { margin: 4px 0 0; padding-left: 18px; color: #6b7280; font-size: 12.5px; }
+    .resume-downloads { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0 18px; }
+    .resume-downloads .download-btn { display: inline-block; padding: 7px 14px; border-radius: 8px; background: #2563eb; color: #fff; font-size: 13px; text-decoration: none; font-weight: 600; }
+    .resume-downloads .download-btn:hover { background: #1d4ed8; }
+    .resume-downloads .hint { margin: 0; }
+    .feedback-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin-bottom: 10px; }
+    .feedback-head p { margin: 4px 0 0; }
+    .feedback-counts { font-size: 12px; color: #475569; white-space: nowrap; background: #f1f5f9; border-radius: 8px; padding: 6px 10px; }
+    .feedback-group { margin-top: 14px; }
+    .feedback-group h3 { font-size: 14px; color: #1f2937; margin: 0 0 8px; }
+    .feedback-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+    .feedback-main a { color: #1d4ed8; font-weight: 600; text-decoration: none; }
+    .feedback-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+    .feedback-actions button { font-size: 11.5px; padding: 5px 9px; }
+    .zero-label { display: block; font-size: 12px; font-weight: 600; margin: 8px 0 4px; color: #334155; }
+    .resume-notice { margin: 6px 0 18px; padding: 10px 14px; background: #fffbeb; border: 1px solid #fcd34d; border-radius: 10px; color: #92400e; font-size: 12.5px; line-height: 1.6; }
+    #panel-files a { background: #efefff; border-radius: 9px; }
+    .empty { padding: 52px 16px; }
+    .warning { background: #fff8e8; color: #875500; border: 1px solid #f0dfae; padding: 12px 14px; border-radius: 11px; font-size: 12px; margin-bottom: 12px; }
+    .warning strong { display: block; margin-bottom: 4px; }
+    .warning ul { margin: 0; padding-left: 18px; }
+    .error { border: 1px solid #f3d5d7; border-radius: 11px; }
+    .drawer { width: 520px; top: 68px; border-radius: 0 20px 20px 0; box-shadow: 20px 0 50px rgba(27,35,65,.14); }
+    .drawer-overlay { top: 68px; backdrop-filter: blur(3px); }
+    .drawer-head { padding: 20px 22px; }
+    .drawer-body { padding: 18px 22px 28px; }
+    .repeat-card { border-radius: 12px; background: #f8f9fc; }
+    .modal { max-width: 720px; border-radius: 20px; padding: 24px 26px; box-shadow: 0 30px 80px rgba(24,31,58,.22); }
+    .modal-head span { font-size: 18px; }
+    .settings-section { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
+    .settings-section:first-of-type { border-top: 0; }
+    .settings-section h3 { font-size: 13px; margin: 0 0 4px; }
+    .settings-section > p { margin: 0 0 12px; }
+    .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .settings-field { min-width: 0; }
+    .settings-field.full { grid-column: 1 / -1; }
+    .settings-field label { margin-top: 0; }
+    .settings-field .hint { line-height: 1.5; }
+    .provider-status { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--green); }
+    .save-btn { padding: 11px 20px; border-radius: 10px; margin-top: 20px; }
+    @media (max-width: 1080px) {
+      body { overflow: auto; }
+      .app-shell { height: auto; min-height: calc(100vh - 68px); }
+      .main { display: flex; overflow: visible; padding: 18px; }
+      .search-card { position: static; max-height: none; overflow: visible; }
+      .results-card { min-height: 500px; }
+      .results-body { overflow: visible; }
+      .rail { position: sticky; top: 0; height: 100vh; }
+    }
+    @media (max-width: 640px) {
+      header { padding: 0 15px; }
+      .brand-copy span, .local-status { display: none; }
+      .profile-header { display: block; }
+      .rail { display: none; }
+      .main { padding: 12px; }
+      .search-card, .results-card { border-radius: 15px; }
+      .search-card { padding: 18px; }
+      .search-card h1 { font-size: 22px; }
+      .row, .search-row { flex-direction: column; }
+      .results-head, .results-body { padding-left: 16px; padding-right: 16px; }
+      .results-card > .tabs { margin: 0 14px; overflow-x: auto; flex-wrap: nowrap; }
+      .tabs button { white-space: nowrap; }
+      .results-card > .error, .results-card > .warning, .results-card > .meta { margin-left: 16px; margin-right: 16px; }
+      .drawer { width: 100%; border-radius: 0; }
+      .settings-grid { grid-template-columns: 1fr; }
+      .settings-field.full { grid-column: auto; }
+      .modal-overlay { padding: 10px; }
+      .modal { padding: 20px 16px; max-height: 92vh; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="brand-mark">CC</div>
+    <div class="brand-copy"><strong>Career Copilot</strong><span>真实素材驱动的求职工作台</span></div>
+  </div>
+  <div class="header-actions">
+    <span class="local-status">本地会话 · 数据隔离</span>
+    <button class="header-btn profile-header" id="open-profile-header">个人档案</button>
+    <button class="header-btn" id="open-settings">API 设置</button>
+  </div>
+</header>
+<div class="app-shell">
+  <aside class="rail">
+    <button class="rail-icon" id="toggle-profile" title="个人档案">档</button>
+    <div class="rail-text">个人档案</div>
+    <div class="rail-badge" id="profile-count">0</div>
+  </aside>
+  <div class="drawer-overlay" id="drawer-overlay" style="display:none"></div>
+  <aside class="drawer" id="profile-drawer" style="display:none">
+    <div class="drawer-head">
+      <span>个人档案 · 填一次常驻，生成简历自动带上</span>
+      <button class="close-btn" id="close-profile">×</button>
+    </div>
+    <div class="drawer-body">
+      <div class="field-group">
+        <label>联系信息 <span class="req">* 写入简历头部，不参与改写</span></label>
+        <div class="row"><div><input id="f-name" data-pf="name" placeholder="姓名 *"></div><div><input id="f-phone" data-pf="phone" placeholder="电话 *"></div></div>
+        <div class="row" style="margin-top:8px"><div><input id="f-email" data-pf="email" placeholder="邮箱 *"></div><div><input id="f-wechat" data-pf="wechat" placeholder="微信（选填）"></div></div>
+        <div class="row" style="margin-top:8px"><div><input id="f-homepage" data-pf="homepage" placeholder="个人主页 / GitHub（选填）"></div></div>
+      </div>
+      <div class="field-group">
+        <label>到岗时间（可选，写入简历，不参与搜索）</label>
+        <input data-pf="availability" placeholder="如 尽快 / 2026.07 / 随时到岗">
+      </div>
+      <div class="field-group">
+        <label>教育背景 <span class="req">* 可添加多段，研究生自动展开</span></label>
+        <div id="edu-list"></div>
+        <button class="secondary add-btn" id="add-edu" type="button">+ 添加一段教育经历</button>
+        <div class="row" style="margin-top:8px"><div><input data-pf="courses" placeholder="主修课程（选填，顿号/逗号分隔，如 数据结构、操作系统）"></div></div>
+      </div>
+      <p class="hint">技能由 AI 根据你的项目与目标岗位 JD 自动提炼，无需手填。</p>
+      <div class="field-group">
+        <label>实习 / 工作经历（可添加多段）</label>
+        <div id="exp-list"></div>
+        <button class="secondary add-btn" id="add-exp" type="button">+ 添加一段经历</button>
+      </div>
+      <div class="field-group">
+        <label>自我评价（选填，留空则 AI 结合岗位与背景生成）</label>
+        <textarea id="f-self" data-pf="self_evaluation" style="min-height:56px" placeholder="可不填，留空时 AI 会结合 JD、项目解读与你的背景自动生成"></textarea>
+      </div>
+      <div class="field-group">
+        <label>项目地址（可选，每行一个）</label>
+        <textarea id="projects" style="min-height:56px" placeholder="https://github.com/你的用户名/项目名&#10;E:\my-project"></textarea>
+        <div class="row" style="margin-top:8px;align-items:center">
+          <button class="secondary add-btn" id="save-projects" type="button">保存项目地址</button>
+          <span class="hint" id="project-status" style="margin:0">保存后可跨刷新保留，不用每次重填</span>
+        </div>
+        <p class="hint">支持 GitHub / Gitee / 本地路径 / 公网 Demo；程序只解读客观事实，不推断作者</p>
+      </div>
+      <div class="field-group">
+        <label>简历模板</label>
+        <div class="template-grid" id="template-grid"></div>
+        <input type="file" id="template" accept=".pdf,.docx,.xlsx,.txt,.md,.png,.jpg,.jpeg,.webp,.bmp" style="display:none">
+        <button class="secondary add-btn" id="upload-template-btn" type="button">上传我的模板</button>
+        <p class="hint" id="template-status">不选择模板时，不会把模板传给 AI，按标准结构生成。</p>
+      </div>
+      <div id="questions-box" style="display:none;margin-top:14px;padding:12px;border:1px solid #faad14;background:#fffbe6;border-radius:6px">
+        <strong style="font-size:13px">需要你本人确认（AI 不会替你编造）</strong>
+        <div id="question-list"></div>
+      </div>
+    </div>
+  </aside>
+  <main class="main">
+    <section class="search-card">
+      <div class="eyebrow">AI JOB WORKSPACE</div>
+      <h1>找到合适岗位<br>写出真实简历</h1>
+      <p class="lead">先确认搜索方向，再结合你的经历与项目素材生成定制简历。没有依据的内容，不会被悄悄编造。</p>
+      <div class="step-label"><span>01</span>确认搜索方向</div>
+      <div class="search-row">
+        <textarea id="description" placeholder="想找广州的 Java 后端校招岗位，最近一周发布的&#10;或直接写：广州 Java 后端 校招"></textarea>
+        <button class="secondary parse-btn" id="parse-keywords">解读关键词</button>
+      </div>
+      <label for="keywords">确认后的关键词（可修改）</label>
+      <input id="keywords" placeholder="先点上方解读，或直接输入后搜索">
+      <div class="tokens" id="keyword-tokens"></div>
+      <div class="notice" id="keywords-status">关键词确认后才会搜索；系统不会替你改词。</div>
+      <div class="step-label"><span>02</span>筛选条件（可选）</div>
+      <div class="row">
+        <div><input id="filter-city" placeholder="期望城市，如 广州"></div>
+        <div><input id="filter-salary" placeholder="期望薪资，如 15-20K"></div>
+      </div>
+      <details class="search-settings" id="search-settings">
+        <summary>搜索设置</summary>
+        <div class="settings-line"><label for="min-score">最低匹配分（0 表示不过滤）</label><input id="min-score" type="number" min="0" max="100" step="5" value="0"></div>
+        <label class="check-line"><input type="checkbox" id="include-applied"> 包含已投递 / 已忽略的岗位</label>
+        <label class="check-line"><input type="checkbox" id="trusted-only"> 只看正规招聘站</label>
+        <p class="hint">设置会保存在本地，下次搜索沿用。</p>
+      </details>
+      <div class="row" style="margin-top:10px">
+        <div><label for="limit">结果条数</label><select id="limit"><option value="5">5 条</option><option value="10" selected>10 条</option><option value="15">15 条</option><option value="20">20 条</option></select></div>
+        <div><label for="freshness">发布时间</label><select id="freshness"><option value="noLimit" selected>不限</option><option value="oneDay">近一天</option><option value="oneWeek">近一周</option><option value="oneMonth">近一月</option><option value="oneYear">近一年</option></select></div>
+      </div>
+      <button id="run">搜索岗位（不生成简历）</button>
+      <p class="hint">搜索只召回岗位并给出匹配标签，不消耗简历生成额度；到岗时间在左侧个人档案里填写，只写入简历，不参与搜索。</p>
+    </section>
+    <section class="results-card">
+      <div class="results-head"><h2>结果工作台</h2><p>岗位、简历、项目证据与导出文件集中在这里</p></div>
+      <div class="error" id="error" style="display:none"></div>
+      <div class="warning" id="warnings" style="display:none"></div>
+      <div class="meta" id="meta" style="display:none"></div>
+      <div class="tabs">
+        <button class="tab active" data-tab="jobs">岗位结果</button>
+        <button class="tab" data-tab="resumes">定制简历</button>
+        <button class="tab" data-tab="projects">项目解读</button>
+        <button class="tab" data-tab="feedback">投递记录</button>
+        <button class="tab" data-tab="config">搜索配置</button>
+        <button class="tab" data-tab="files">下载文件</button>
+      </div>
+      <div class="results-body">
+        <div class="tab-panel active" id="panel-jobs"><div class="empty">输入关键词后点搜索</div></div>
+        <div class="tab-panel" id="panel-resumes"><div class="empty">尚未运行</div></div>
+        <div class="tab-panel" id="panel-projects"><div class="empty">尚未运行</div></div>
+        <div class="tab-panel" id="panel-feedback"><div class="empty">加载中…</div></div>
+        <div class="tab-panel" id="panel-config"><div class="empty">尚未运行</div></div>
+        <div class="tab-panel" id="panel-files"><div class="empty">尚未运行</div></div>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="modal-overlay" id="settings-overlay" style="display:none">
+  <div class="modal">
+    <div class="modal-head"><span>API 与运行偏好</span><button class="close-btn" id="close-settings">×</button></div>
+    <div id="settings-content"><div class="empty">加载中…</div></div>
+  </div>
+</div>
+<div class="toast" id="toast" style="display:none"></div>
+<div class="modal-overlay" id="attr-overlay" style="display:none">
+  <div class="modal attr-modal">
+    <div class="modal-head"><span>📝 生成前确认</span><button class="close-btn" id="attr-close">×</button></div>
+    <div class="attr-body" id="attr-body"></div>
+    <div class="attr-foot">
+      <button class="attr-submit-btn" id="attr-submit" type="button">生成简历</button>
+      <button class="attr-skip-btn" id="attr-skip" type="button">跳过，直接生成</button>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="template-overlay" style="display:none">
+  <div class="modal template-modal">
+    <div class="modal-head"><span id="template-modal-title">模板预览</span><button class="close-btn" id="close-template">×</button></div>
+    <div id="template-preview-body"></div>
+    <div class="attr-foot">
+      <button class="attr-skip-btn" id="delete-template" type="button" style="display:none;color:#b91c1c;border-color:#fecaca">删除模板</button>
+      <button class="attr-submit-btn" id="use-template" type="button">使用此模板</button>
+      <button class="attr-skip-btn" id="clear-template" type="button">不使用模板</button>
+    </div>
+  </div>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  let sessionId = localStorage.getItem('career_session') || null;
+  let templatePath = '';
+  let templateId = '';
+  let templateCache = [];
+  let previewingTemplate = null;
+  let pendingQuestions = [];
+  // AI 亮点建议：proposedHighlights 是最新建议，confirmedHighlights 是用户勾选并写入简历的
+  let proposedHighlights = [];
+  let confirmedHighlights = [];
+  // 内容确认弹窗：attribution 是用户确认的归属与描述（发给后端），lastProjects 存项目画像
+  let attribution = {};
+  let lastProjects = [];
+  let attrProjectInputs = [];   // 弹窗内项目输入控件引用
+  let attrExpInputs = [];        // 弹窗内实习输入控件引用
+  let pendingGeneration = null;  // {mode, indexes}：确认弹窗提交后要执行的生成
+  let lastExtraNotes = '';       // 上次提交的补充说明，应用亮点重生成时沿用
+  let lastZeroExperience = {};   // 三无补充：课程项目/校园实践/自学作品
+  let searchSettings = { minScore: 0, includeApplied: false, trustedOnly: false };
+
+  function showError(message) {
+    $('error').textContent = message;
+    $('error').style.display = message ? 'block' : 'none';
+  }
+  function clearError() { showError(''); }
+  function showWarnings(items) {
+    const box = $('warnings');
+    const values = (items || []).filter(Boolean);
+    if (!values.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
+    box.innerHTML = '<strong>本次运行有 ' + values.length + ' 条提醒</strong><ul>' +
+      values.map(item => '<li>' + escapeHtml(item) + '</li>').join('') + '</ul>';
+    box.style.display = 'block';
+  }
+  function safeUrl(url) {
+    try { const u = new URL(String(url || '')); return (u.protocol === 'http:' || u.protocol === 'https:') ? u.href : ''; }
+    catch (e) { return ''; }
+  }
+  const COMPANY_BRANDS = [
+    { names: ['字节跳动', '字节', 'ByteDance'], glyph: 'B', bg: '#1F2329' },
+    { names: ['抖音'], glyph: '♪', bg: '#000000' },
+    { names: ['腾讯', 'Tencent'], glyph: 'T', bg: '#0052D9' },
+    { names: ['阿里巴巴', '阿里', '阿里云'], glyph: 'A', bg: '#FF6A00' },
+    { names: ['淘宝'], glyph: '淘', bg: '#FF5000' },
+    { names: ['天猫'], glyph: '猫', bg: '#FF0036' },
+    { names: ['蚂蚁集团', '支付宝'], glyph: 'A', bg: '#1677FF' },
+    { names: ['百度'], glyph: '百', bg: '#2932E1' },
+    { names: ['美团'], glyph: '美', bg: '#FFD100', fg: '#111827' },
+    { names: ['京东'], glyph: '京', bg: '#E1251B' },
+    { names: ['网易'], glyph: '网', bg: '#DE071C' },
+    { names: ['快手'], glyph: '快', bg: '#FF5000' },
+    { names: ['滴滴'], glyph: 'D', bg: '#FF7F00' },
+    { names: ['小米'], glyph: 'MI', bg: '#FF6900' },
+    { names: ['华为', '华为云'], glyph: 'H', bg: '#C7000B' },
+    { names: ['微软', 'Microsoft'], glyph: 'M', bg: '#0078D4' },
+    { names: ['谷歌', 'Google'], glyph: 'G', bg: '#4285F4' },
+    { names: ['亚马逊', 'Amazon'], glyph: 'a', bg: '#FF9900', fg: '#111827' },
+    { names: ['拼多多'], glyph: '拼', bg: '#E02E24' },
+    { names: ['携程'], glyph: '携', bg: '#2577E3' },
+    { names: ['哔哩哔哩', 'B站'], glyph: 'B', bg: '#00A1D6' },
+    { names: ['小红书'], glyph: '红', bg: '#FF2442' },
+    { names: ['SHEIN'], glyph: 'S', bg: '#000000' },
+    { names: ['大疆', 'DJI'], glyph: 'DJI', bg: '#000000' },
+    { names: ['商汤'], glyph: '商', bg: '#1B3A6B' },
+    { names: ['旷视'], glyph: '旷', bg: '#1B3A6B' },
+  ];
+  function brandFor(name) {
+    const normalized = String(name || '').toLowerCase().replace(/[\s·.,，。()（）\-_/]+/g, '');
+    const brand = COMPANY_BRANDS.find(item => item.names.some(company => normalized.includes(
+      String(company).toLowerCase().replace(/[\s·.,，。()（）\-_/]+/g, '')
+    )));
+    return brand || null;
+  }
+  function mixHex(hex, factor) {
+    const raw = String(hex || '#1F2329').replace('#', '');
+    if (!/^[0-9a-f]{6}$/i.test(raw)) return hex;
+    const channels = [0, 2, 4].map(i => parseInt(raw.slice(i, i + 2), 16));
+    return '#' + channels.map(value => Math.round(value + (255 - value) * factor)
+      .toString(16).padStart(2, '0')).join('');
+  }
+  function brandPalette(brand) {
+    const primary = brand?.bg || '#1F2329';
+    return {
+      bg: mixHex(primary, 0.90),
+      border: mixHex(primary, 0.72),
+      sep: mixHex(primary, 0.42),
+    };
+  }
+  const BRAND_KEYS = {
+    '字节跳动': 'bytedance', '抖音': 'douyin', '哔哩哔哩': 'bilibili',
+    '腾讯': 'tencent', '阿里巴巴': 'alibaba', '百度': 'baidu',
+    '美团': 'meituan', '京东': 'jd', '网易': 'netease', '快手': 'kuaishou',
+    '小米': 'xiaomi', '华为': 'huawei', '微软': 'microsoft',
+    '谷歌': 'google', '亚马逊': 'amazon', '大疆': 'dji',
+  };
+  function escapeHtml(text) { return String(text ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+  // 亮点面板样式（脚本注入，避免分散到 head）
+  document.head.insertAdjacentHTML('beforeend', `<style>
+  .highlights-panel{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;margin-bottom:18px}
+  .hl-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .hl-head h3{margin:0;font-size:15px}
+  .hl-apply-btn{background:#2563eb;color:#fff;border:none;border-radius:7px;padding:7px 14px;font-size:13px;cursor:pointer}
+  .hl-apply-btn:hover{background:#1d4ed8}
+  .hl-hint{font-size:12px;color:#64748b;margin:8px 0 12px;line-height:1.6}
+  .hl-list{display:flex;flex-direction:column;gap:10px}
+  .hl-item{background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px}
+  .hl-item.hl-warn{border-left:3px solid #f59e0b}
+  .hl-item-top{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+  .hl-check{margin:0}
+  .hl-scope{font-size:13px;font-weight:600;color:#0f172a}
+  .hl-text{width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:6px;padding:7px 9px;font-size:13px;line-height:1.5;resize:vertical;font-family:inherit}
+  .hl-text:focus{outline:none;border-color:#2563eb;box-shadow:0 0 0 2px rgba(37,99,235,.15)}
+  .hl-meta{font-size:11px;color:#64748b;margin-top:6px;line-height:1.5}
+  .hl-badge{display:inline-block;margin-top:6px;font-size:11px;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e}
+  .hl-badge.tpl{background:#ede9fe;color:#5b21b6}
+  .hl-badge.pos-high{background:#dcfce7;color:#166534}
+  .hl-badge.pos-low{background:#fee2e2;color:#991b1b}
+  .attr-modal{max-width:640px;width:92%;max-height:82vh;display:flex;flex-direction:column}
+  .attr-body{overflow-y:auto;padding:4px 4px 8px;flex:1}
+  .attr-foot{display:flex;gap:10px;justify-content:flex-end;padding:10px 4px 2px;border-top:1px solid #e2e8f0}
+  .attr-block{background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;padding:10px 12px;margin:8px 0}
+  .attr-block h4{margin:0 0 6px;font-size:14px}
+  .attr-btns{display:flex;gap:8px;margin:8px 0;flex-wrap:wrap}
+  .attr-btn{background:#fff;border:1px solid #cbd5e1;border-radius:7px;padding:6px 12px;font-size:12px;cursor:pointer}
+  .attr-btn.active{background:#2563eb;color:#fff;border-color:#2563eb}
+  .attr-desc textarea{width:100%;box-sizing:border-box}
+  .attr-submit-btn{background:#16a34a;color:#fff;border:none;border-radius:7px;padding:8px 16px;font-size:13px;cursor:pointer}
+  .attr-submit-btn:hover{background:#15803d}
+  .attr-skip-btn{background:#fff;border:1px solid #cbd5e1;border-radius:7px;padding:8px 14px;font-size:13px;cursor:pointer;color:#475569}
+  .attr-cand{font-size:12px;color:#475569;margin:3px 0}
+  .attr-pos{font-size:10px;padding:1px 6px;border-radius:999px;margin-left:4px}
+  </style>`);
+
+  // 左侧个人档案抽屉
+  function openDrawer() { $('profile-drawer').style.display = 'flex'; $('drawer-overlay').style.display = 'block'; }
+  function closeDrawer() { $('profile-drawer').style.display = 'none'; $('drawer-overlay').style.display = 'none'; }
+  $('toggle-profile').addEventListener('click', openDrawer);
+  $('open-profile-header').addEventListener('click', openDrawer);
+  $('close-profile').addEventListener('click', closeDrawer);
+  $('drawer-overlay').addEventListener('click', closeDrawer);
+
+  // 右上角密钥配置弹窗
+  $('open-settings').addEventListener('click', () => { $('settings-overlay').style.display = 'flex'; loadSettings(); });
+  $('close-settings').addEventListener('click', () => { $('settings-overlay').style.display = 'none'; });
+  $('settings-overlay').addEventListener('click', (e) => { if (e.target === $('settings-overlay')) $('settings-overlay').style.display = 'none'; });
+
+  $('upload-template-btn').addEventListener('click', () => $('template').click());
+
+  $('template').addEventListener('change', async () => {
+    const file = $('template').files[0];
+    if (!file) return;
+    $('template-status').textContent = '正在解析模板…';
+    const form = new FormData(); form.append('file', file);
+    try {
+      const res = await fetch('/upload-template', { method: 'POST', body: form });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || '上传失败');
+      await loadTemplates();
+      selectTemplate(data.id || '');
+      closeTemplatePreview();
+      $('template-status').textContent = `已保存模板：${data.name || data.source_name}（${data.sections.length} 个章节）`;
+    } catch (e) {
+      $('template-status').textContent = '模板解析失败：' + e.message;
+    } finally {
+      $('template').value = '';
+    }
+  });
+
+  function templateById(id) { return templateCache.find(item => item.id === id) || null; }
+
+  function selectTemplate(id) {
+    templateId = id || '';
+    templatePath = '';
+    renderTemplateGrid();
+    const selected = templateById(templateId);
+    $('template-status').textContent = selected
+      ? `已选择模板：${selected.name}`
+      : '不选择模板时，不会把模板传给 AI，按标准结构生成。';
+  }
+
+  function renderTemplateGrid() {
+    const grid = $('template-grid');
+    if (!grid) return;
+    grid.innerHTML = '';
+    const none = document.createElement('div');
+    none.className = 'template-card' + (templateId ? '' : ' selected');
+    none.innerHTML = '<div class="t-thumb">不使用模板</div><div class="t-name">标准结构</div><div class="t-desc">不传模板给 AI，按默认章节组织</div>';
+    none.addEventListener('click', () => selectTemplate(''));
+    grid.appendChild(none);
+
+    templateCache.forEach(item => {
+      const card = document.createElement('div');
+      card.className = 'template-card' + (item.id === templateId ? ' selected' : '');
+      const thumb = item.preview_url
+        ? `<img src="${escapeHtml(item.preview_url)}" alt="${escapeHtml(item.name)}">`
+        : 'PDF 模板';
+      const desc = item.description
+        || ((item.sections || []).join(' → '))
+        || '点击预览版式';
+      card.innerHTML = `<div class="t-thumb">${thumb}</div>
+        <div class="t-name">${escapeHtml(item.name)}${item.kind === 'custom' ? '（我的）' : ''}</div>
+        <div class="t-desc">${escapeHtml(desc)}</div>`;
+      card.addEventListener('click', () => openTemplatePreview(item));
+      grid.appendChild(card);
+    });
+  }
+
+  async function loadTemplates() {
+    try {
+      const res = await fetch('/templates');
+      const data = await res.json();
+      if (!res.ok) return;
+      templateCache = data.templates || [];
+      renderTemplateGrid();
+    } catch (e) { /* 模板列表加载失败不阻塞生成 */ }
+  }
+
+  function openTemplatePreview(item) {
+    if (!item) return;
+    previewingTemplate = item;
+    $('template-modal-title').textContent = item.name || '模板预览';
+    const body = $('template-preview-body');
+    if (item.file_url) {
+      body.innerHTML = `<iframe src="${escapeHtml(item.file_url)}" title="${escapeHtml(item.name)}"></iframe>`;
+    } else if (item.preview_url) {
+      body.innerHTML = `<img src="${escapeHtml(item.preview_url)}" alt="${escapeHtml(item.name)}">`;
+    } else if ((item.sections || []).length) {
+      const sections = item.sections.map(escapeHtml).join(' → ');
+      const fields = (item.field_labels || []).map(escapeHtml).join('、');
+      body.innerHTML = `<div style="padding:14px"><p><b>章节顺序</b>：${sections}</p><p><b>字段</b>：${fields}</p></div>`;
+    } else {
+      body.innerHTML = '<div class="empty">该模板暂无可视化预览，选择后仍会按解析出的结构生成。</div>';
+    }
+    $('delete-template').style.display = item.kind === 'custom' ? 'inline-block' : 'none';
+    $('template-overlay').style.display = 'flex';
+  }
+
+  function closeTemplatePreview() { $('template-overlay').style.display = 'none'; }
+
+  $('close-template').addEventListener('click', closeTemplatePreview);
+  $('template-overlay').addEventListener('click', (e) => { if (e.target === $('template-overlay')) closeTemplatePreview(); });
+  $('use-template').addEventListener('click', () => {
+    if (previewingTemplate) selectTemplate(previewingTemplate.id);
+    closeTemplatePreview();
+  });
+  $('clear-template').addEventListener('click', () => {
+    selectTemplate('');
+    closeTemplatePreview();
+  });
+  $('delete-template').addEventListener('click', async () => {
+    if (!previewingTemplate || previewingTemplate.kind !== 'custom') return;
+    if (!confirm(`确定删除模板「${previewingTemplate.name}」？删除后不可恢复。`)) return;
+    try {
+      const res = await fetch(`/templates/${encodeURIComponent(previewingTemplate.id)}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || '删除失败');
+      if (templateId === previewingTemplate.id) selectTemplate('');
+      await loadTemplates();
+      closeTemplatePreview();
+      showToast('模板已删除');
+    } catch (e) { showError('删除失败：' + e.message); }
+  });
+
+  $('parse-keywords').addEventListener('click', async () => {
+    const button = $('parse-keywords');
+    const description = $('description').value.trim();
+    if (!description) { showError('请先填写求职描述，或直接在关键词框输入。'); return; }
+    button.disabled = true; button.textContent = '解读中…'; clearError();
+    try {
+      const res = await fetch('/keywords', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ description, session_id: sessionId })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || '解读失败');
+      sessionId = data.session_id;
+      localStorage.setItem('career_session', sessionId);
+      $('keywords').value = data.keywords;
+      $('keywords-status').textContent = data.message;
+      const box = $('keyword-tokens'); box.innerHTML = '';
+      (data.tokens || []).forEach(token => {
+        const chip = document.createElement('span');
+        chip.className = 'token'; chip.textContent = token;
+        chip.title = '点击追加到关键词';
+        chip.addEventListener('click', () => {
+          const current = $('keywords').value.trim();
+          if (!current.includes(token)) $('keywords').value = (current + ' ' + token).trim();
+        });
+        box.appendChild(chip);
+      });
+    } catch (e) { showError('关键词解读失败：' + e.message); }
+    finally { button.disabled = false; button.textContent = '解读关键词'; }
+  });
+
+  function collectAnswers() {
+    const answers = {};
+    document.querySelectorAll('[data-answer-field]').forEach(input => {
+      if (input.value.trim()) answers[input.dataset.answerField] = input.value.trim();
+    });
+    return answers;
+  }
+
+  // ---------- 搜索与生成分离 ----------
+  let selectedIndexes = new Set();
+  let currentCards = [];
+  let lastGeneration = null;   // {mode, indexes}：应用亮点后只重生成已选中的岗位
+  let toastTimer = null;
+
+  function showToast(message) {
+    const box = $('toast');
+    box.textContent = message;
+    box.style.display = 'block';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { box.style.display = 'none'; }, 3200);
+  }
+
+  function activateTab(name) {
+    document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    const panel = $('panel-' + name);
+    if (panel) panel.classList.add('active');
+  }
+
+  function collectProjects() {
+    return $('projects').value.split('\n').map(s => s.trim()).filter(Boolean);
+  }
+
+  function candidateId() {
+    const fields = collectProfileFields();
+    const source = [fields.name, fields.phone, fields.email]
+      .map(value => String(value || '').trim()).join('|');
+    if (!source.trim()) return 'default';
+    let hash = 2166136261;
+    for (let i = 0; i < source.length; i += 1) {
+      hash ^= source.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    return 'c' + (hash >>> 0).toString(16);
+  }
+
+  const SEARCH_SETTINGS_KEY = 'career_search_settings';
+
+  function loadSearchSettings() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(SEARCH_SETTINGS_KEY) || '{}');
+      searchSettings = {
+        minScore: Math.max(0, Math.min(100, Number(saved.minScore) || 0)),
+        includeApplied: !!saved.includeApplied,
+        trustedOnly: !!saved.trustedOnly,
+      };
+    } catch (e) { /* 本地设置损坏时用默认值 */ }
+    const min = $('min-score'), include = $('include-applied'), trusted = $('trusted-only');
+    if (!min || !include || !trusted) return;
+    min.value = String(searchSettings.minScore);
+    include.checked = searchSettings.includeApplied;
+    trusted.checked = searchSettings.trustedOnly;
+    const sync = () => {
+      searchSettings = {
+        minScore: Math.max(0, Math.min(100, Number(min.value) || 0)),
+        includeApplied: include.checked,
+        trustedOnly: trusted.checked,
+      };
+      try { localStorage.setItem(SEARCH_SETTINGS_KEY, JSON.stringify(searchSettings)); } catch (e) { /* ignore */ }
+      applyCardFilters();
+    };
+    [min, include, trusted].forEach(el => el.addEventListener('change', sync));
+  }
+
+  async function searchJobs() {
+    const button = $('run');
+    const keywords = $('keywords').value.trim();
+    const description = $('description').value.trim();
+    if (!keywords) { showError('请先点击「解读关键词」确认，或直接在关键词框输入后重试。'); return; }
+    attribution = {};
+    selectedIndexes = new Set();
+    button.disabled = true; button.textContent = '搜索中…'; clearError();
+    try {
+      const response = await fetch('/search', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          description: description || keywords,
+          keywords: keywords,
+          search_limit: Number($('limit').value),
+          search_freshness: $('freshness').value,
+          filter_city: ($('filter-city').value || '').trim(),
+          filter_salary: ($('filter-salary').value || '').trim(),
+          hide_applied: !searchSettings.includeApplied,
+          hide_skipped: !searchSettings.includeApplied,
+          trusted_only: searchSettings.trustedOnly,
+          min_match_score: Number(searchSettings.minScore) || 0,
+          candidate_id: candidateId(),
+          profile: '',
+          profile_fields: collectProfileFields(),
+          project_urls: collectProjects(),
+          answers: collectAnswers(),
+          highlights: collectConfirmedHighlights(),
+          attribution: attribution,
+          session_id: sessionId
+        })
+      });
+      const data = await response.json();
+      showWarnings(data.warnings || []);
+      if (data.error) { showError(data.error); return; }
+      sessionId = data.session_id;
+      localStorage.setItem('career_session', sessionId);
+      lastProjects = data.projects || [];
+      pendingQuestions = [];
+      proposedHighlights = [];
+      lastGeneration = null;
+      renderQuestions([]);
+      render(data);
+      activateTab('jobs');
+    } catch (e) { showError('搜索失败：' + e.message); }
+    finally { button.disabled = false; button.textContent = '搜索岗位（不生成简历）'; }
+  }
+
+  async function generateResumes(mode, indexes) {
+    const list = (indexes || []).filter(n => Number.isInteger(n));
+    if (!sessionId) { showError('请先搜索岗位。'); return; }
+    if (!list.length) { showError('请先选择要生成的岗位。'); return; }
+    if (mode === 'base' && list.length < 2) {
+      showError('通用底稿至少选择 2 个岗位（建议 3-5 个）。'); return;
+    }
+    clearError();
+    showToast('正在准备生成前的确认项…');
+    try {
+      const response = await fetch('/prepare', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          session_id: sessionId,
+          profile_fields: collectProfileFields(),
+          indexes: list,
+        })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || '准备失败');
+      pendingGeneration = { mode: mode, indexes: list };
+      showGenerationModal(data);
+    } catch (e) {
+      // 准备失败不阻塞生成，直接走原来的生成流程
+      pendingGeneration = { mode: mode, indexes: list };
+      runGeneration(mode, list, attribution, lastExtraNotes, lastZeroExperience);
+    }
+  }
+
+  async function runGeneration(mode, indexes, attributionData, extraNotes, zeroData) {
+    const list = (indexes || []).filter(n => Number.isInteger(n));
+    if (!sessionId || !list.length) { showError('请先搜索并选择岗位。'); return; }
+    const button = $('run');
+    button.disabled = true;
+    button.textContent = mode === 'base' ? '生成通用底稿…' : '生成定向简历…';
+    clearError();
+    try {
+      const response = await fetch('/resume', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          session_id: sessionId,
+          profile: '',
+          profile_fields: collectProfileFields(),
+          answers: collectAnswers(),
+          highlights: collectConfirmedHighlights(),
+          attribution: attributionData || {},
+          extra_notes: extraNotes || '',
+          zero_experience: zeroData || {},
+          project_urls: collectProjects(),
+          template_path: templatePath,
+          template_id: templateId,
+          mode: mode,
+          indexes: list
+        })
+      });
+      const data = await response.json();
+      showWarnings(data.warnings || []);
+      if (data.error) { showError(data.error); return; }
+      lastExtraNotes = extraNotes || '';
+      lastZeroExperience = zeroData || {};
+      lastProjects = data.projects || lastProjects;
+      proposedHighlights = data.proposed_highlights || [];
+      pendingQuestions = data.questions || [];
+      renderQuestions(pendingQuestions);
+      lastGeneration = { mode: mode, indexes: list };
+      render(data);
+      activateTab('resumes');
+      if (mode === 'base') {
+        showToast(`已用 ${list.length} 个岗位的共性生成通用底稿。`);
+      } else {
+        showToast('定向简历已生成，可下载或继续应用亮点建议。');
+      }
+      if (pendingQuestions.length) {
+        showToast(`还有 ${pendingQuestions.length} 个问题，可在左侧个人档案继续补充。`);
+      }
+    } catch (e) {
+      showError('生成失败：' + e.message);
+    } finally {
+      button.disabled = false;
+      button.textContent = '搜索岗位（不生成简历）';
+    }
+  }
+
+  function updateSelectionBar() {
+    const count = $('sel-count');
+    const baseBtn = $('gen-base');
+    if (count) count.textContent = String(selectedIndexes.size);
+    if (baseBtn) {
+      baseBtn.disabled = selectedIndexes.size < 2;
+      baseBtn.textContent = `生成通用底稿（${selectedIndexes.size}）`;
+    }
+  }
+
+  $('run').addEventListener('click', searchJobs);
+
+  function renderQuestions(questions) {
+    const box = $('questions-box');
+    const list = $('question-list');
+    if (!questions.length) { box.style.display = 'none'; return; }
+    box.style.display = 'block';
+    list.innerHTML = '';
+    questions.forEach(q => {
+      const wrap = document.createElement('div'); wrap.className = 'question-item';
+      const label = document.createElement('label'); label.textContent = q.question;
+      const input = document.createElement('input');
+      input.dataset.answerField = q.field;
+      input.placeholder = q.suggested_answer || '请填写（留空则不写入简历）';
+      const hint = document.createElement('p');
+      hint.className = 'hint'; hint.textContent = '原因：' + q.reason;
+      wrap.appendChild(label); wrap.appendChild(input); wrap.appendChild(hint);
+      list.appendChild(wrap);
+    });
+  }
+
+  function chips(items, cls) {
+    if (!items?.length) return '<span class="chip">无</span>';
+    return items.map(i => `<span class="chip ${cls || ''}">${escapeHtml(i)}</span>`).join('');
+  }
+  function bullets(items) {
+    if (!items?.length) return '';
+    return '<ul>' + items.map(i => `<li>${escapeHtml(i)}</li>`).join('') + '</ul>';
+  }
+  function fallbackCard(job, index) {
+    return { index, title: job.title, company: job.site_name, city: '', salary: '', experience: '',
+             education: '', skills: [], responsibilities: [], requirements: [], highlights: [],
+             snippet: job.snippet || '', summary: job.summary || '', url: job.url,
+             source_link: job.url, display_url: job.url, site_name: job.site_name,
+             site_label: job.site_name, site_tier: 'unknown', is_trusted: false,
+             published_at: job.published_at, is_demo: job.source === 'demo' };
+  }
+
+  async function setJobFeedback(div, card, status) {
+    if (!card.external_id) { showError('该结果缺少稳定 ID，无法标记。'); return; }
+    try {
+      const res = await fetch('/jobs/feedback', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          external_id: card.external_id, status: status,
+          url: card.url || '', title: card.title || '', company: card.company || '',
+          candidate_id: candidateId(),
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || '保存失败');
+      card.feedback_status = status;
+      div.dataset.status = status;
+      const labels = {applied: '已投递', skipped: '已忽略', prepared: '已生成简历'};
+      const badge = div.querySelector('span[data-fb]');
+      if (badge) {
+        badge.textContent = labels[status] || '';
+        badge.style.display = labels[status] ? 'inline-block' : 'none';
+      }
+      if (status && selectedIndexes.has(card.index)) {
+        selectedIndexes.delete(card.index);
+        const checkbox = div.querySelector('.card-select');
+        if (checkbox) checkbox.checked = false;
+        updateSelectionBar();
+      }
+      applyCardFilters();
+      showToast(status ? '已记录：' + (labels[status] || status) : '已撤销标记');
+      if ($('panel-feedback') && $('panel-feedback').classList.contains('active')) {
+        loadFeedbackRecords();
+      }
+    } catch (e) { showError('标记失败：' + e.message); }
+  }
+
+  function applyCardFilters() {
+    const hideInactive = !searchSettings.includeApplied;
+    let visible = 0;
+    document.querySelectorAll('#panel-jobs .job').forEach(div => {
+      const inactive = ['applied', 'skipped'].includes(div.dataset.status || '');
+      const show = !(hideInactive && inactive);
+      div.style.display = show ? '' : 'none';
+      if (show) visible += 1;
+    });
+    const box = document.getElementById('all-hidden');
+    if (box) box.style.display = visible ? 'none' : 'block';
+  }
+
+  function render(data) {
+    $('meta').style.display = 'block';
+    $('meta').textContent = `关键词：${data.keywords || data.query} ｜ ${data.mode} ｜ 岗位 ${data.jobs.length} 个 ｜ 正规站点 ${data.trusted_count ?? 0} 条 ｜ 耗时 ${data.latency_ms} ms`;
+
+    const jobsPanel = $('panel-jobs');
+    jobsPanel.innerHTML = '';
+    const cards = data.job_cards?.length ? data.job_cards : data.jobs.map(fallbackCard);
+    currentCards = cards;
+    if (!cards.length) {
+      jobsPanel.innerHTML = '<div class="empty">没有找到匹配岗位</div>';
+    } else {
+      const bar = document.createElement('div');
+      bar.className = 'selection-bar';
+      bar.innerHTML = `<span>全部结果都会展示并打标签，不会按匹配度偷偷过滤。勾选 2-5 个岗位可生成岗位族通用底稿；单个岗位直接点卡片里的「生成定向简历」。</span>
+        <button class="secondary" id="gen-base" type="button" disabled>生成通用底稿（0）</button>
+        <button class="secondary" id="skip-gen" type="button">暂不生成</button>`;
+      jobsPanel.appendChild(bar);
+      bar.querySelector('#gen-base').addEventListener('click', () => {
+        generateResumes('base', Array.from(selectedIndexes).sort((a, b) => a - b));
+      });
+      bar.querySelector('#skip-gen').addEventListener('click', () => {
+        showToast('已跳过生成，可随时回到岗位卡片再生成。');
+      });
+    }
+    cards.forEach(card => {
+      const link = safeUrl(card.url || card.source_link);
+      const tier = card.site_tier || 'unknown';
+      const badgeCls = tier === 'trusted' ? 'trusted' : (tier === 'low_quality' ? 'low' : 'unknown');
+      const badgeText = tier === 'trusted' ? '正规站点' : (tier === 'low_quality' ? '低可信来源' : '其他来源');
+      const div = document.createElement('div'); div.className = 'job';
+      const fb = card.feedback_status || '';
+      const fbLabels = {applied: '已投递', skipped: '已忽略', prepared: '已生成简历'};
+      const fbBadge = fbLabels[fb]
+        ? `<span class="badge fb-status" data-fb>${fbLabels[fb]}</span>`
+        : '<span class="badge fb-status" data-fb style="display:none"></span>';
+      const seenBadge = card.is_new
+        ? '<span class="badge new">新</span>'
+        : (card.seen_label ? `<span class="badge seen">${escapeHtml(card.seen_label)}</span>` : '');
+      div.dataset.externalId = card.external_id || '';
+      div.dataset.status = fb;
+      div.dataset.index = String(card.index);
+      const meta = [
+        ['公司', card.company], ['城市', card.city], ['薪资', card.salary],
+        ['经验', card.experience], ['学历', card.education], ['来源', card.site_label],
+        ['发布', card.published_at], ['相关性', card.relevance_score]
+      ].filter(([, v]) => v !== '' && v !== undefined && v !== null)
+       .map(([k, v]) => `<span><b>${k}：</b>${escapeHtml(v)}</span>`).join('');
+      const matchScore = (card.match_score === null || card.match_score === undefined) ? '' :
+        `<span class="score">匹配 ${escapeHtml(card.match_score)} 分</span>`;
+      const verdict = card.match_verdict
+        ? `<span class="badge verdict-${escapeHtml(card.match_verdict)}">${escapeHtml(card.match_verdict_label || '')}</span>` : '';
+      const hardBadge = card.hard_blocked ? '<span class="badge verdict-avoid">硬条件未满足</span>' : '';
+      const dims = card.match_dimensions || {};
+      const dimText = Object.keys(dims).length
+        ? `<div class="hint">技术 ${dims.tech ?? '-'} ｜ 城市 ${dims.city ?? '-'} ｜ 薪资 ${dims.salary ?? '-'} ｜ 经验学历 ${dims.experience ?? '-'}</div>` : '';
+      const reasonsHtml = (card.match_reasons || []).length
+        ? `<div class="job-section"><b>匹配说明</b><ul>${card.match_reasons.map(r => `<li>${escapeHtml(r)}</li>`).join('')}</ul>${dimText}</div>` : '';
+      const primaryHref = card.link_kind === 'job'
+        ? link : (card.fallback_url || link);
+      const primaryLabel = card.is_demo ? '打开演示搜索页 ↗'
+        : card.link_kind === 'job' ? '打开岗位原文 ↗'
+        : card.fallback_url ? '去站内搜索该岗位 ↗' : '打开来源页 ↗';
+      const linkHtml = link
+        ? `<div class="job-link"><a href="${escapeHtml(primaryHref)}" target="_blank" rel="noopener noreferrer">${primaryLabel}</a>
+             ${card.link_kind === 'job' && card.fallback_url ? `<a href="${escapeHtml(card.fallback_url)}" target="_blank" rel="noopener noreferrer" style="margin-left:10px">站内搜索</a>` : ''}
+             ${!card.is_demo && card.link_warning ? `<span class="badge warn">${escapeHtml(card.link_warning)}</span>` : ''}
+             <code>${escapeHtml(card.display_url || link)}</code></div>`
+        : `<div class="job-link"><code>该结果没有可点击的出处链接</code></div>`;
+      div.innerHTML = `
+        <div class="job-head">
+          <span class="rank">#${card.index}</span>
+          <h3>${escapeHtml(card.title || '未命名岗位')}</h3>
+          <span class="badge ${badgeCls}">${escapeHtml(card.site_label || badgeText)} · ${badgeText}</span>
+          ${card.is_demo ? '<span class="badge demo">离线演示数据</span>' : ''}
+          ${seenBadge}${fbBadge}
+          ${verdict}${hardBadge}${matchScore}
+        </div>
+        <div class="job-meta">${meta}</div>
+        ${linkHtml}
+        ${card.skills?.length ? `<div class="job-section"><b>技能要求</b><div class="chips">${chips(card.skills)}</div></div>` : ''}
+        ${card.responsibilities?.length ? `<div class="job-section"><b>岗位职责</b>${bullets(card.responsibilities)}</div>` : ''}
+        ${card.requirements?.length ? `<div class="job-section"><b>任职要求</b>${bullets(card.requirements)}</div>` : ''}
+        ${card.highlights?.length ? `<div class="job-section"><b>亮点</b>${bullets(card.highlights)}</div>` : ''}
+        ${(card.summary || card.snippet) ? `<div class="job-section"><b>摘要</b><p>${escapeHtml(card.summary || card.snippet)}</p></div>` : ''}
+        ${(card.matched_skills?.length || card.missing_skills?.length) ?
+          `<div class="job-section"><b>与你背景的匹配</b><div class="chips">命中 ${chips(card.matched_skills, 'hit')}　缺失 ${chips(card.missing_skills, 'miss')}</div></div>` : ''}
+        ${reasonsHtml}
+        <label class="job-select"><input type="checkbox" class="card-select" data-idx="${card.index}">选为通用底稿素材</label>
+        <div class="job-actions">
+          <button class="secondary gen-one" data-idx="${card.index}" type="button">生成定向简历</button>
+          <button class="secondary fb-btn" data-fb="applied" type="button">已投递</button>
+          <button class="secondary fb-btn" data-fb="skipped" type="button">不感兴趣</button>
+          <button class="secondary fb-btn" data-fb="" type="button">撤销标记</button>
+        </div>`;
+      div.querySelector('.gen-one').addEventListener('click', () => generateResumes('targeted', [card.index]));
+      div.querySelectorAll('.fb-btn').forEach(btn => {
+        btn.addEventListener('click', () => setJobFeedback(div, card, btn.dataset.fb || ''));
+      });
+      const checkbox = div.querySelector('.card-select');
+      checkbox.checked = selectedIndexes.has(card.index);
+      checkbox.addEventListener('change', () => {
+        if (checkbox.checked) selectedIndexes.add(card.index);
+        else selectedIndexes.delete(card.index);
+        updateSelectionBar();
+      });
+      jobsPanel.appendChild(div);
+    });
+    const hiddenMsg = document.createElement('div');
+    hiddenMsg.id = 'all-hidden';
+    hiddenMsg.className = 'empty';
+    hiddenMsg.style.display = 'none';
+    hiddenMsg.textContent = '当前结果都已投递/忽略，可在「搜索设置」里勾选「包含已投递/已忽略」后重新搜索查看。';
+    jobsPanel.appendChild(hiddenMsg);
+    applyCardFilters();
+    updateSelectionBar();
+
+    const resumePanel = $('panel-resumes');
+    resumePanel.innerHTML = '';
+    if (proposedHighlights.length) resumePanel.appendChild(renderHighlights());
+    if (!data.resumes.length) {
+      const empty = document.createElement('div'); empty.className = 'empty';
+      empty.textContent = '尚未生成简历：在「岗位结果」里选择岗位后生成，不生成也不会产生简历 token。';
+      resumePanel.appendChild(empty);
+    }
+    data.resumes.forEach((item, index) => {
+      const h = document.createElement('h3'); h.textContent = `方案 ${index + 1}：${item.jd?.title || '目标岗位'}`;
+      const link = safeUrl(item.jd?.url);
+      const paper = document.createElement('div');
+      paper.className = 'resume-paper';
+      const paperLayout = item.layout || {};
+      if (paperLayout.section_style === 'rule') paper.classList.add('rule-sections');
+      if (paperLayout.body_size) {
+        paper.style.fontSize = `${(Number(paperLayout.body_size) * 1.333).toFixed(1)}px`;
+      }
+      if (paperLayout.body_leading && paperLayout.body_size) {
+        paper.style.lineHeight = String(
+          (Number(paperLayout.body_leading) / Number(paperLayout.body_size)).toFixed(2)
+        );
+      }
+      paper.style.setProperty('--r-accent', /^#[0-9a-f]{6}$/i.test(paperLayout.accent || '') ? paperLayout.accent : '#2563eb');
+      paper.style.setProperty('--r-soft', /^#[0-9a-f]{6}$/i.test(paperLayout.accent_soft || '') ? paperLayout.accent_soft : '#eef2ff');
+      paper.innerHTML = renderResumeHtml(item.resume, item.name, item.contact, item.layout, item.intent, item.jd);
+      resumePanel.appendChild(h);
+      if (link) {
+        const a = document.createElement('a');
+        a.href = link; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        a.textContent = '查看该岗位原文 ↗'; a.style.cssText = 'font-size:13px;color:#2563eb';
+        resumePanel.appendChild(a);
+      }
+      resumePanel.appendChild(paper);
+      const downloads = document.createElement('div');
+      downloads.className = 'resume-downloads';
+      downloads.innerHTML = `<a class="download-btn" href="/sessions/${encodeURIComponent(sessionId)}/files/resume.pdf" download>下载 PDF（投递版）</a>
+        <a class="download-btn" href="/sessions/${encodeURIComponent(sessionId)}/files/resume.docx" download>下载 DOCX（可编辑）</a>
+        <span class="hint">下载文件只含简历正文，不含建议与提示。</span>`;
+      resumePanel.appendChild(downloads);
+      if (item.resume?.notice) {
+        const notice = document.createElement('p');
+        notice.className = 'resume-notice';
+        notice.textContent = item.resume.notice;
+        resumePanel.appendChild(notice);
+      }
+    });
+
+    const projectsPanel = $('panel-projects');
+    projectsPanel.innerHTML = '';
+    if (!data.projects?.length) {
+      projectsPanel.innerHTML = '<div class="empty">未提供项目地址（在左侧档案抽屉填写）</div>';
+    } else {
+      data.projects.forEach(p => {
+        const div = document.createElement('div'); div.className = 'job';
+        div.innerHTML = `<h3 style="margin:0 0 4px;font-size:15px">${escapeHtml(p.name || '未命名项目')}</h3>
+          <div class="job-meta"><span><b>来源：</b>${escapeHtml(p.source_kind || '')}</span><span>${escapeHtml(p.source_url || '')}</span></div>
+          <p style="font-size:13px;margin:6px 0">${escapeHtml(p.one_liner || '')}</p>
+          <div class="job-section"><b>技术栈</b><div class="chips">${chips(p.tech_stack)}</div></div>
+          <div class="job-section"><b>功能</b>${bullets(p.features)}</div>
+          ${p.evidence?.length ? `<div class="job-section"><b>依据</b>${bullets(p.evidence)}</div>` : ''}
+          ${(p.code_points && p.code_points.length) ? `<div class="job-section"><b>AI 从代码看到的工作点</b><ul>${p.code_points.map(cp => `<li>${escapeHtml(cp.summary || '')}${cp.files && cp.files.length ? ' <span class="hint">（依据：' + escapeHtml(cp.files.join('、')) + '）</span>' : ''}</li>`).join('')}</ul></div>` : ''}
+          <p class="hint">以上为 AI 从代码客观提取，作者归属请在弹出的「内容确认」窗里由你本人决定。</p>`;
+        projectsPanel.appendChild(div);
+      });
+    }
+
+    const configPanel = $('panel-config');
+    configPanel.innerHTML = `
+      <div class="job-section"><b>本次确认的关键词</b><p>${escapeHtml(data.keywords || data.query || '')}</p></div>
+      <div class="job-section"><b>实际发起的查询（主查询 + 正规站点定向查询，结果按 URL 去重合并）</b>${bullets(data.query_variants || [])}</div>
+      <div class="job-section"><b>正规招聘站点白名单（优先召回并加权）</b>
+        <div class="site-list">${(data.trusted_sites || []).map(s => `<span>${escapeHtml(s.name)} · ${escapeHtml(s.domain)}</span>`).join('')}</div>
+      </div>`;
+
+    const filesPanel = $('panel-files');
+    filesPanel.innerHTML = '';
+    if (!data.files.length) filesPanel.innerHTML = '<div class="empty">没有生成文件</div>';
+    const resumeFiles = data.files.filter(f => f.name === 'resume.pdf' || f.name === 'resume.docx');
+    if (resumeFiles.length) {
+      const box = document.createElement('div');
+      box.className = 'resume-downloads';
+      box.innerHTML = `<a class="download-btn" href="/sessions/${encodeURIComponent(sessionId)}/files/resume.pdf" download>下载 PDF（投递版）</a>
+        <a class="download-btn" href="/sessions/${encodeURIComponent(sessionId)}/files/resume.docx" download>下载 DOCX（可编辑）</a>
+        <span class="hint">只含简历正文；建议 / CSV / JSON 等留在工作区，不要投递。</span>`;
+      filesPanel.appendChild(box);
+    }
+    data.files.filter(file => file.name !== 'resume.pdf' && file.name !== 'resume.docx').forEach(file => {
+      const a = document.createElement('a');
+      a.href = `/sessions/${sessionId}/files/${encodeURIComponent(file.name)}`;
+      a.textContent = file.name; filesPanel.appendChild(a);
+    });
+  }
+
+  async function loadFeedbackRecords() {
+    const panel = $('panel-feedback');
+    if (!panel) return;
+    panel.innerHTML = '<div class="empty">加载中…</div>';
+    try {
+      const response = await fetch('/jobs/feedback?candidate_id='
+        + encodeURIComponent(candidateId()));
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || '加载失败');
+      renderFeedback(data.items || []);
+    } catch (e) {
+      panel.innerHTML = `<div class="error" style="display:block">投递记录加载失败：${escapeHtml(e.message)}</div>`;
+    }
+  }
+
+  function renderFeedback(items) {
+    const panel = $('panel-feedback');
+    panel.innerHTML = '';
+    const groups = [
+      { status: 'applied', title: '已投递' },
+      { status: 'skipped', title: '不感兴趣' },
+      { status: 'prepared', title: '已准备简历' },
+    ];
+    const counts = Object.fromEntries(groups.map(g => [
+      g.status, items.filter(item => item.status === g.status).length,
+    ]));
+    const head = document.createElement('div');
+    head.className = 'feedback-head';
+    head.innerHTML = `<div><b>投递记录</b><p class="hint">这里集中查看已投递、不感兴趣的岗位；取消后回到岗位结果重新搜索即可再次出现。</p></div>
+      <div class="feedback-counts">已投递 ${counts.applied}　·　不感兴趣 ${counts.skipped}　·　已准备 ${counts.prepared}</div>`;
+    panel.appendChild(head);
+    if (!items.length) {
+      const empty = document.createElement('div'); empty.className = 'empty';
+      empty.textContent = '还没有标记记录。在岗位卡片上点「已投递」「不感兴趣」后会出现在这里。';
+      panel.appendChild(empty);
+      return;
+    }
+    groups.forEach(group => {
+      const records = items.filter(item => item.status === group.status);
+      if (!records.length) return;
+      const section = document.createElement('div'); section.className = 'feedback-group';
+      const title = document.createElement('h3'); title.textContent = `${group.title}（${records.length}）`;
+      section.appendChild(title);
+      records.forEach(item => {
+        const row = document.createElement('div'); row.className = 'feedback-row';
+        const main = document.createElement('div'); main.className = 'feedback-main';
+        const link = safeUrl(item.url);
+        const titleHtml = link
+          ? `<a href="${link}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title || '未命名岗位')}</a>`
+          : `<b>${escapeHtml(item.title || '未命名岗位')}</b>`;
+        const updated = String(item.updated_at || '').replace('T', ' ').slice(0, 16);
+        main.innerHTML = `${titleHtml}<div class="job-meta">${escapeHtml(item.company || '未知公司')}${updated ? ' · ' + escapeHtml(updated) : ''}</div>`;
+        const actions = document.createElement('div'); actions.className = 'feedback-actions';
+        const addAction = (label, status) => {
+          const button = document.createElement('button');
+          button.className = 'secondary'; button.type = 'button'; button.textContent = label;
+          button.addEventListener('click', () => updateFeedbackRecord(item, status));
+          actions.appendChild(button);
+        };
+        if (item.status !== 'applied') addAction('标为已投递', 'applied');
+        if (item.status !== 'skipped') addAction('标为不感兴趣', 'skipped');
+        addAction('取消标记', '');
+        row.appendChild(main); row.appendChild(actions);
+        section.appendChild(row);
+      });
+      panel.appendChild(section);
+    });
+  }
+
+  async function updateFeedbackRecord(item, status) {
+    try {
+      const response = await fetch('/jobs/feedback', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          external_id: item.external_id, status: status,
+          url: item.url || '', title: item.title || '', company: item.company || '',
+          candidate_id: candidateId(),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || '保存失败');
+      showToast(status ? '状态已更新' : '已取消标记');
+      await loadFeedbackRecords();
+    } catch (e) {
+      showError('更新投递记录失败：' + e.message);
+    }
+  }
+
+  function renderResumeHtml(resume, name = '', contact = {}, layout = {}, intent = {}, jd = {}) {
+    if (!resume) return '';
+    const h = (s) => escapeHtml(String(s ?? ''));
+    const escapedTerms = [];
+    const resultPhrase = '(?:提升|提高|降低|缩短|减少|增长|覆盖|支撑|服务|处理|完成|实现|落地|达到|超过|节省|复用|交付)[^，。；\\n]{0,18}?\\d+(?:\\.\\d+)?(?:%|ms|s|万|个|条|次|人|倍|小时|分钟|天|周|月)?\\+?';
+    const goalPhrase = '(?:从\\s*0\\s*到\\s*1|从0到1|0\\s*→\\s*1|项目\\s*owner|owner|独立开发|主导)';
+    const numberPattern = '(?<![\\d.])\\d+(?:\\.\\d+)?(?:%|ms|s|万|个|条|次|人|倍)?';
+    const baseEmphasis = [resultPhrase, goalPhrase, ...escapedTerms, numberPattern].join('|');
+    const boldPattern = new RegExp('(' + baseEmphasis + ')', 'g');
+    const outcomePattern = new RegExp(
+      '(' + ['(?:交付|实现|完成|搭建|落地|设计并实现|产出|支撑|保障|提升|降低|缩短|减少|覆盖)[^，。；\\n]{0,30}', baseEmphasis].join('|') + ')',
+      'g'
+    );
+    const hl = (s, outcome = false) => h(s).replace(outcome ? outcomePattern : boldPattern, '<b>$1</b>');
+    const accentRaw = String((layout && layout.accent) || '');
+    const accent = /^#[0-9a-fA-F]{6}$/.test(accentRaw) ? accentRaw : '#2563eb';
+    const softRaw = String((layout && layout.accent_soft) || '');
+    const soft = /^#[0-9a-fA-F]{6}$/.test(softRaw) ? softRaw : '#eef2ff';
+    const centered = (layout && layout.header_align) === 'center';
+    const projectLabels = !layout || layout.project_labels !== false;
+    const parts = [];
+    const head = [];
+    head.push(`<div class="r-name" style="text-align:${centered ? 'center' : 'left'}">${h(name || '个人简历')}</div>`);
+    const labels = { phone: '电话', email: '邮箱', wechat: '微信', homepage: '主页' };
+    const meta = Object.entries(labels)
+      .filter(([key]) => contact && contact[key])
+      .map(([key, label]) => label + '：' + h(contact[key]));
+    if (meta.length) head.push(`<div class="r-meta" style="text-align:${centered ? 'center' : 'left'}">${meta.join('<span class="r-sep">|</span>')}</div>`);
+    const intentParts = [];
+    const intentRole = (intent && intent.intended_role) || (jd && jd.title) || '';
+    if (intentRole) intentParts.push('求职意向：' + h(intentRole));
+    if (intent && intent.intended_city) intentParts.push('期望城市：' + h(intent.intended_city));
+    if (intent && intent.intended_salary) intentParts.push('期望薪资：' + h(intent.intended_salary));
+    if (intent && intent.availability) intentParts.push('到岗时间：' + h(intent.availability));
+    if (intentParts.length) head.push(`<div class="r-meta" style="text-align:${centered ? 'center' : 'left'}">${intentParts.join('<span class="r-sep">|</span>')}</div>`);
+    parts.push(`<div class="r-head">${head.join('')}</div>`);
+
+    const section = (title, body) => body ? `<div class="r-section"><h3>${h(title)}</h3>${body}</div>` : '';
+
+    if (resume.summary) parts.push(section('职业概述', `<p class="r-lead">${hl(resume.summary)}</p>`));
+    if (resume.education?.length) {
+      const body = resume.education.map(it => {
+        const left = [it.school, it.degree, it.major].filter(Boolean).map(h).join('　');
+        const period = h(it.period || '');
+        const honors = it.honors?.length ? `<div class="r-tech">荣誉：${it.honors.map(h).join('、')}</div>` : '';
+        return `<div class="r-item"><div class="r-item-head"><span class="r-item-title">${left}</span><span class="r-item-period">${period}</span></div>${honors}</div>`;
+      }).join('');
+      parts.push(section('教育背景', body));
+    }
+    if (resume.courses?.length) {
+      const courseChips = resume.courses.map(c => `<span class="r-chip">${h(c)}</span>`).join('');
+      parts.push(section('主修课程', `<div class="r-skills">${courseChips}</div>`));
+    }
+    const skillGroups = resume.skill_groups || [];
+    if (skillGroups.length) {
+      const body = skillGroups.map(g => {
+        const label = h(g.label || '');
+        const items = (g.items || []).map(h).join('、');
+        return `<div class="r-skill-group"><b>${label}</b><span>${items}</span></div>`;
+      }).join('');
+      parts.push(section('专业技能', `<div class="r-skill-groups">${body}</div>`));
+    } else if (resume.skills?.length) {
+      const chips = resume.skills.map(s => `<span class="r-chip">${h(s)}</span>`).join('');
+      parts.push(section('专业技能', `<div class="r-skills">${chips}</div>`));
+    }
+    for (const [key, title] of [['experience', '工作经历'], ['projects', '项目经历']]) {
+      const items = resume[key] || [];
+      if (!items.length) continue;
+      const body = items.map(it => {
+        const titleParts = [it.company, it.name, it.role].filter(Boolean).map(h);
+        const left = titleParts.join('<span class="r-sep">|</span>');
+        const showLogo = !layout || layout.show_logo !== false;
+        const brand = key === 'experience' && showLogo ? brandFor(it.company) : null;
+        const brandKey = brand ? (BRAND_KEYS[brand.names[0]] || '') : '';
+        const logoHtml = brand
+          ? `<span class="r-logo" style="background:${brand.bg};color:${brand.fg || '#fff'}">${
+              brandKey
+                ? `<img src="/company-logos/${brandKey}.png" alt="" onerror="this.style.display='none';this.parentElement.textContent='${brand.glyph}'">`
+                : h(brand.glyph)
+            }</span>`
+          : '';
+        const period = h(it.period || '');
+        const hasSections = key === 'projects' || key === 'experience';
+        const projectLink = key === 'projects' ? safeUrl(it.link) : '';
+        const palette = brand ? brandPalette(brand) : null;
+        const sepHtml = palette
+          ? `<span class="r-sep" style="color:${palette.sep}">|</span>` : '';
+        const bandParts = brand ? [logoHtml, `<b>${h(it.company || it.name || '')}</b>`] : [];
+        if (brand && it.role) bandParts.push(h(it.role));
+        if (brand && period) bandParts.push(period);
+        if (brand && projectLink) {
+          bandParts.push(`<a href="${projectLink}" target="_blank" rel="noopener noreferrer">${h(it.link)}</a>`);
+        }
+        const itemTitle = brand && palette
+          ? `<span class="r-company-band" style="background:${palette.bg};border-color:${palette.border}">${bandParts.join(sepHtml)}</span>`
+          : `${logoHtml}${left}`;
+        const linkHtml = !brand && projectLink
+          ? `<div class="r-tech">链接：<a href="${projectLink}" target="_blank" rel="noopener noreferrer">${h(it.link)}</a></div>`
+          : '';
+        const background = hasSections && it.background
+          ? `<p class="r-lead">${projectLabels ? `<b>${key === 'projects' ? '背景与目标：' : '背景：'}</b>` : ''}${hl(it.background)}</p>` : '';
+        const responsibilities = hasSections && it.responsibilities?.length
+          ? `<ul class="r-bullets">${it.responsibilities.map((b, i) => `<li>${projectLabels && i === 0 ? '<b>职责：</b>' : ''}${hl(b)}</li>`).join('')}</ul>` : '';
+        const outcomes = hasSections && it.outcomes?.length
+          ? `<ul class="r-bullets">${it.outcomes.map((b, i) => `<li>${projectLabels && i === 0 ? '<b>成果：</b>' : ''}${hl(b, true)}</li>`).join('')}</ul>` : '';
+        const useLegacy = !hasSections || (!it.responsibilities?.length && !it.outcomes?.length);
+        const bulletList = useLegacy
+          ? (Array.isArray(it.bullets) ? it.bullets : [it.bullets])
+              .filter(Boolean).map(b => `<li>${hl(b)}</li>`).join('')
+          : '';
+        const tech = it.tech?.length ? `<div class="r-tech">技术栈：${it.tech.map(h).join('、')}</div>` : '';
+        return `<div class="r-item"><div class="r-item-head">${brand ? itemTitle : `<span class="r-item-title">${itemTitle}</span><span class="r-item-period">${period}</span>`}</div>${linkHtml}${background}${responsibilities}${outcomes}${bulletList ? `<ul class="r-bullets">${bulletList}</ul>` : ''}${tech}</div>`;
+      }).join('');
+      parts.push(section(title, body));
+    }
+    if (resume.awards?.length) {
+      const awards = `<ul class="r-bullets">${resume.awards.map(a => `<li class="r-award">${h(a)}</li>`).join('')}</ul>`;
+      parts.push(section('开源贡献与荣誉', awards));
+    }
+    (resume.extra_sections || []).forEach(sec => {
+      const items = sec.items || [];
+      if (!sec.title || !items.length) return;
+      const body = `<ul class="r-bullets">${items.map(item => `<li>${h(item)}</li>`).join('')}</ul>`;
+      parts.push(section(sec.title, body));
+    });
+    if (resume.self_evaluation) parts.push(section('自我评价', `<p class="r-lead">${hl(resume.self_evaluation)}</p>`));
+    if (resume.suggestions?.length) {
+      const lis = resume.suggestions.map(s => `<li>${h(s)}</li>`).join('');
+      parts.push(`<div class="r-suggest"><h3>投递前建议（不属于简历正文）</h3><ul>${lis}</ul></div>`);
+    }
+    return `<div class="r-doc" style="--r-accent:${accent};--r-soft:${soft}">${parts.join('')}</div>`;
+  }
+
+  // ---------- AI 亮点建议面板 ----------
+  function collectConfirmedHighlights() { return confirmedHighlights; }
+
+  function renderHighlights() {
+    const wrap = document.createElement('div'); wrap.className = 'highlights-panel';
+    const head = document.createElement('div'); head.className = 'hl-head';
+    head.innerHTML = '<h3>✨ AI 亮点建议</h3>' +
+      '<button id="hl-apply" class="hl-apply-btn">应用选中亮点并重新生成</button>';
+    const hint = document.createElement('p'); hint.className = 'hl-hint';
+    hint.textContent = 'AI 基于你提交的项目 + 目标岗位 JD，挑出最有竞争力的工作片段并用专业语言表达。可勾选、可编辑文字，点「应用」确认后写入简历——只整理你已有的事实，绝不编造。';
+    wrap.appendChild(head); wrap.appendChild(hint);
+    const list = document.createElement('div'); list.className = 'hl-list';
+    proposedHighlights.forEach((item, idx) => {
+      // 勾选默认值：职责模板/低可信度不默认勾；代码工作点（带 project_index）仅本地项目默认勾
+      const isCodeCandidate = item.project_index != null;
+      const proj = isCodeCandidate ? (lastProjects || [])[item.project_index] : null;
+      const isLocalCode = !!proj && proj.source_kind === 'local';
+      const inConfirmed = confirmedHighlights.some(c => c.text === item.text);
+      let checked;
+      if (item.is_template) checked = inConfirmed;
+      else if (item.confidence === 'low') checked = inConfirmed;
+      else if (isCodeCandidate) checked = inConfirmed || isLocalCode;
+      else checked = item.confidence !== 'low' || inConfirmed;
+      const row = document.createElement('div');
+      row.className = 'hl-item' + (item.needs_verify ? ' hl-warn' : '');
+      const top = document.createElement('div'); top.className = 'hl-item-top';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.className = 'hl-check'; cb.checked = checked;
+      cb.dataset.idx = String(idx);
+      cb.dataset.scope = item.scope || '';
+      cb.dataset.why = item.why || '';
+      cb.dataset.grounding = item.grounding || '';
+      cb.dataset.confidence = item.confidence || 'medium';
+      cb.dataset.needsVerify = String(!!item.needs_verify);
+      const label = document.createElement('span'); label.className = 'hl-scope';
+      label.textContent = (item.scope || '未分类') +
+        (item.relevance != null ? '　· 相关度 ' + Math.round(Number(item.relevance) * 100) + '%' : '');
+      top.appendChild(cb); top.appendChild(label);
+      const ta = document.createElement('textarea');
+      ta.id = 'hl-text-' + idx; ta.className = 'hl-text'; ta.rows = 2;
+      ta.value = item.text || '';
+      const meta = document.createElement('div'); meta.className = 'hl-meta';
+      const parts = [];
+      if (item.why) parts.push('为什么：' + item.why);
+      if (item.grounding) parts.push('依据：' + item.grounding);
+      meta.textContent = parts.join('　｜　');
+      row.appendChild(top); row.appendChild(ta);
+      // 徽章：职责模板 / 可能性 / 需核实
+      const badges = [];
+      if (item.is_template) {
+        const b = document.createElement('span'); b.className = 'hl-badge tpl';
+        b.textContent = '📝 职责模板' + (item.possibility ? ' · ' + posLabel(item.possibility) : '');
+        badges.push(b);
+      } else if (item.possibility) {
+        const b = document.createElement('span'); b.className = 'hl-badge ' + posCls(item.possibility);
+        b.textContent = posLabel(item.possibility);
+        badges.push(b);
+      }
+      if (item.needs_verify || item.confidence === 'low') {
+        const b = document.createElement('span'); b.className = 'hl-badge';
+        b.textContent = '⚠ 需你核实后再用';
+        badges.push(b);
+      }
+      badges.forEach(b => row.appendChild(b));
+      if (item.placeholder_hint) {
+        const ph = document.createElement('div'); ph.className = 'hl-meta';
+        ph.textContent = '补充提示：' + item.placeholder_hint;
+        row.appendChild(ph);
+      }
+      row.appendChild(meta);
+      list.appendChild(row);
+    });
+    wrap.appendChild(list);
+    // 面板刚重建，直接在子树里找按钮绑定（detached 节点也能 querySelector）
+    const applyBtn = head.querySelector('#hl-apply');
+    if (applyBtn) applyBtn.addEventListener('click', applyHighlightsAndRegenerate);
+    return wrap;
+  }
+
+  function applyHighlightsAndRegenerate() {
+    const picked = [];
+    document.querySelectorAll('input.hl-check').forEach((cb) => {
+      if (!cb.checked) return;
+      const ta = document.getElementById('hl-text-' + cb.dataset.idx);
+      const text = (ta ? ta.value : '').trim();
+      if (!text) return;
+      picked.push({
+        scope: cb.dataset.scope || '',
+        text,
+        why: cb.dataset.why || '',
+        grounding: cb.dataset.grounding || '',
+        confidence: cb.dataset.confidence || 'high',
+        needs_verify: cb.dataset.needsVerify === 'true',
+      });
+    });
+    if (!picked.length) { showError('请先勾选至少一条亮点。'); return; }
+    confirmedHighlights = picked;
+    if (lastGeneration) {
+      runGeneration(lastGeneration.mode, lastGeneration.indexes, attribution, lastExtraNotes, lastZeroExperience);
+    } else {
+      showToast('亮点已记录，选择岗位生成简历时会使用。');
+    }
+  }
+
+  // ---------- 内容确认弹窗 ----------
+  function posLabel(p) {
+    return ({ high: '可能性高', medium: '可能性中', low: '可能性低（不建议默认）' })[p] || '';
+  }
+  function posCls(p) { return p === 'high' ? 'pos-high' : (p === 'low' ? 'pos-low' : ''); }
+
+  function showGenerationModal(data) {
+    attrProjectInputs = [];
+    attrExpInputs = [];
+    const body = $('attr-body');
+    body.innerHTML = '';
+
+    const intro = document.createElement('p');
+    intro.className = 'hl-hint';
+    intro.textContent = '生成前请确认：项目归属、实习可能做过的工作，以及你想补充的任何内容。你做最终决定，未确认的内容不会写入简历。';
+    body.appendChild(intro);
+
+    if (!(data.projects || []).length && !(data.experiences || []).length) {
+      const zeroHint = document.createElement('p'); zeroHint.className = 'hl-hint';
+      zeroHint.textContent = '你目前没有实习/项目记录：可以在下方补充说明里写课程设计、社团/志愿/兼职、自学作品；系统会按项目/经历整理，不会编造。仍不足时会给你 1-2 周最小补强计划。';
+      body.appendChild(zeroHint);
+    }
+
+    (data.projects || []).forEach((p, i) => {
+      if (!Array.isArray(p.code_points) || !p.code_points.length) return;
+      const block = document.createElement('div'); block.className = 'attr-block';
+      block.innerHTML = `<h4>项目：${escapeHtml(p.name || '未命名项目')}</h4>`;
+      const list = document.createElement('div'); list.className = 'hl-list';
+      (p.code_points || []).forEach(cp => {
+        const row = document.createElement('div'); row.className = 'hl-item';
+        let html = `<b>${escapeHtml(cp.summary || '')}</b>`;
+        if (cp.files && cp.files.length) html += `<div class="hl-meta">依据文件：${escapeHtml(cp.files.join('、'))}</div>`;
+        if (cp.detail) html += `<div class="hl-meta">${escapeHtml(cp.detail)}</div>`;
+        row.innerHTML = html;
+        list.appendChild(row);
+      });
+      block.appendChild(list);
+      const btns = document.createElement('div'); btns.className = 'attr-btns';
+      const allMine = document.createElement('button'); allMine.type = 'button'; allMine.className = 'attr-btn active'; allMine.textContent = '✅ 全是我做的';
+      const notAll = document.createElement('button'); notAll.type = 'button'; notAll.className = 'attr-btn'; notAll.textContent = '❌ 不全是，我来描述';
+      btns.appendChild(allMine); btns.appendChild(notAll);
+      block.appendChild(btns);
+      const descWrap = document.createElement('div'); descWrap.className = 'attr-desc'; descWrap.style.display = 'none';
+      const ta = document.createElement('textarea'); ta.className = 'hl-text'; ta.rows = 3;
+      ta.placeholder = '描述哪些是你做的、哪些不是（例如：搜索接口和缓存是我做的，前端页面不是我做的）';
+      descWrap.appendChild(ta);
+      block.appendChild(descWrap);
+      const state = { allMine: true };
+      allMine.addEventListener('click', () => { state.allMine = true; descWrap.style.display = 'none'; allMine.classList.add('active'); notAll.classList.remove('active'); });
+      notAll.addEventListener('click', () => { state.allMine = false; descWrap.style.display = 'block'; notAll.classList.add('active'); allMine.classList.remove('active'); });
+      body.appendChild(block);
+      attrProjectInputs.push({ idx: p.index != null ? p.index : i, name: p.name, code_points: p.code_points, state, ta });
+    });
+
+    (data.experiences || []).forEach((exp, i) => {
+      const block = document.createElement('div'); block.className = 'attr-block';
+      const company = exp.company || exp.role || '某段经历';
+      const head = company + (exp.role ? ' · ' + exp.role : '') + (exp.period ? '（' + exp.period + '）' : '');
+      block.innerHTML = `<h4>经历：${escapeHtml(head)}</h4>`;
+      const boxes = [];
+      if ((exp.candidates || []).length) {
+        const hint = document.createElement('p'); hint.className = 'hl-hint';
+        hint.textContent = '根据岗位列出的可能工作（勾选你实际做过的，低可能性别默认选）：';
+        block.appendChild(hint);
+        const cands = document.createElement('div'); cands.className = 'hl-list';
+        (exp.candidates || []).forEach(cand => {
+          const row = document.createElement('label'); row.className = 'attr-cand';
+          row.style.display = 'flex'; row.style.alignItems = 'flex-start'; row.style.gap = '6px';
+          const cb = document.createElement('input'); cb.type = 'checkbox'; cb.className = 'exp-cand';
+          cb.checked = cand.possibility === 'high';
+          cb.dataset.text = cand.text || '';
+          const text = document.createElement('span');
+          const pos = cand.possibility
+            ? ` <span class="attr-pos ${posCls(cand.possibility)}">${escapeHtml(posLabel(cand.possibility))}</span>` : '';
+          text.innerHTML = escapeHtml(cand.text || '') + pos;
+          row.appendChild(cb); row.appendChild(text);
+          cands.appendChild(row); boxes.push(cb);
+        });
+        block.appendChild(cands);
+      }
+      const hint = document.createElement('p'); hint.className = 'hl-hint'; hint.style.margin = '6px 0';
+      hint.textContent = '也可以直接描述你实际做了什么（会写入简历）：';
+      block.appendChild(hint);
+      const ta = document.createElement('textarea'); ta.className = 'hl-text'; ta.rows = 3;
+      ta.id = 'exp-desc-' + i;
+      ta.value = exp.description || '';
+      ta.placeholder = '例如：我参与了接口开发和联调，日均处理约 5000 条数据；没做架构选型。';
+      block.appendChild(ta);
+      body.appendChild(block);
+      attrExpInputs.push({
+        expIdx: exp.index != null ? exp.index : i,
+        company, role: exp.role || '', period: exp.period || '', ta, boxes,
+      });
+    });
+
+    if (!(data.projects || []).length && !(data.experiences || []).length) {
+      const zeroBlock = document.createElement('div'); zeroBlock.className = 'attr-block';
+      zeroBlock.innerHTML = '<h4>三无补充（可选，但建议填）</h4><p class="hl-hint">没有实习/项目也能写课程设计、社团/志愿/兼职、自学作品。每行一个，格式：名称｜角色｜做了什么｜结果；没有数字就写人数、次数、周期、覆盖面、产出物。</p>';
+      [
+        ['course', '课程项目 / 实验 / 大作业'],
+        ['campus', '社团 / 志愿 / 兼职'],
+        ['self', '自学 / 自媒体 / 个人作品'],
+      ].forEach(([key, label]) => {
+        const fieldLabel = document.createElement('label');
+        fieldLabel.className = 'zero-label'; fieldLabel.textContent = label;
+        const ta = document.createElement('textarea');
+        ta.id = 'zero-' + key; ta.className = 'hl-text'; ta.rows = 3;
+        ta.value = (lastZeroExperience && lastZeroExperience[key]) || '';
+        ta.placeholder = '例：校园二手平台｜后端负责人｜用 Spring Boot 做商品与订单接口｜上线 3 个月用户增长 10%';
+        zeroBlock.appendChild(fieldLabel); zeroBlock.appendChild(ta);
+      });
+      body.appendChild(zeroBlock);
+    }
+
+    const notesBlock = document.createElement('div'); notesBlock.className = 'attr-block';
+    notesBlock.innerHTML = '<h4>补充说明（可选）</h4><p class="hl-hint">工作经历、想强调的点、简历风格等都可以写在这里；涉及事实由你提供，AI 不会编造。</p>';
+    const notesTa = document.createElement('textarea'); notesTa.id = 'extra-notes'; notesTa.className = 'hl-text'; notesTa.rows = 4;
+    notesTa.value = lastExtraNotes || '';
+    notesTa.placeholder = '例如：补充一段课程项目；希望突出性能优化；简历控制在一页。';
+    notesBlock.appendChild(notesTa);
+    body.appendChild(notesBlock);
+
+    $('attr-overlay').style.display = 'flex';
+  }
+  function hideAttributionModal() { $('attr-overlay').style.display = 'none'; }
+
+  function submitAttribution() {
+    const projOut = [];
+    attrProjectInputs.forEach(inp => {
+      projOut.push({
+        project_index: inp.idx, name: inp.name,
+        all_mine: inp.state.allMine, description: inp.ta.value.trim(),
+      });
+    });
+    const expOut = attrExpInputs.map(inp => {
+      const selected = inp.boxes
+        .filter(cb => cb.checked)
+        .map(cb => cb.dataset.text || '')
+        .filter(Boolean);
+      return {
+        exp_index: inp.expIdx, company: inp.company,
+        role: inp.role || '', period: inp.period || '',
+        selected: selected, description: inp.ta.value.trim(),
+      };
+    });
+    const extraNotes = ($('extra-notes') && $('extra-notes').value || '').trim();
+    const zeroExperience = {
+      course: ($('zero-course') && $('zero-course').value || '').trim(),
+      campus: ($('zero-campus') && $('zero-campus').value || '').trim(),
+      self: ($('zero-self') && $('zero-self').value || '').trim(),
+    };
+    attribution = { projects: projOut, experiences: expOut };
+    hideAttributionModal();
+    if (!pendingGeneration) { showToast('已记录补充信息。'); return; }
+    const { mode, indexes } = pendingGeneration;
+    pendingGeneration = null;
+    runGeneration(mode, indexes, attribution, extraNotes, zeroExperience);
+  }
+  function skipAttribution() {
+    hideAttributionModal();
+    if (!pendingGeneration) return;
+    const { mode, indexes } = pendingGeneration;
+    pendingGeneration = null;
+    runGeneration(mode, indexes, {}, lastExtraNotes || '', lastZeroExperience || {});
+  }
+  function cancelGeneration() {
+    hideAttributionModal();
+    pendingGeneration = null;
+    showToast('已取消生成。');
+  }
+  $('attr-submit').addEventListener('click', submitAttribution);
+  $('attr-skip').addEventListener('click', skipAttribution);
+  $('attr-close').addEventListener('click', cancelGeneration);
+  $('attr-overlay').addEventListener('click', (e) => { if (e.target === $('attr-overlay')) cancelGeneration(); });
+  $('save-projects').addEventListener('click', saveProjectUrls);
+  $('projects').addEventListener('change', saveProjectUrls);
+
+  // ---------- 个人档案持久化 ----------
+  const PROFILE_STORE_KEY = 'career_profile_fields';
+  const PROJECT_STORE_KEY = 'career_project_urls';
+
+  function saveProjectUrls() {
+    const value = $('projects').value.trim();
+    try {
+      localStorage.setItem(PROJECT_STORE_KEY, value);
+      $('project-status').textContent = value ? '已保存，可跨刷新保留' : '已清空';
+      showToast(value ? '项目地址已保存' : '项目地址已清空');
+    } catch (e) {
+      showError('项目地址保存失败：浏览器本地存储不可用');
+    }
+  }
+
+  function loadProjectUrls() {
+    try {
+      const value = localStorage.getItem(PROJECT_STORE_KEY) || '';
+      if (value) $('projects').value = value;
+    } catch (e) { /* ignore */ }
+  }
+
+  function saveProfileFields() {
+    try { localStorage.setItem(PROFILE_STORE_KEY, JSON.stringify(collectProfileFields())); }
+    catch (e) { /* localStorage 禁用或满时静默 */ }
+    updateProfileCount();
+  }
+
+  function loadProfileFields() {
+    try { return JSON.parse(localStorage.getItem(PROFILE_STORE_KEY) || '{}'); }
+    catch (e) { return {}; }
+  }
+
+  function updateProfileCount() {
+    const f = collectProfileFields();
+    let n = 0;
+    ['name','phone','email','wechat','homepage'].forEach(k => { if (f[k]) n++; });
+    n += (f.education || []).length + (f.experience || []).length;
+    $('profile-count').textContent = n;
+  }
+
+  function restoreProfileFields() {
+    const data = loadProfileFields();
+    document.querySelectorAll('[data-pf]').forEach(el => {
+      const key = el.dataset.pf;
+      if (key in data && data[key] !== undefined && data[key] !== null) {
+        if (el.type === 'checkbox') el.checked = !!data[key];
+        else el.value = String(data[key]);
+      }
+    });
+    const eduData = data.education || [];
+    if (eduData.length) {
+      eduData.forEach(edu => {
+        addEduCard();
+        const card = $('edu-list').lastElementChild;
+        Object.entries(edu).forEach(([k, v]) => {
+          const el = card.querySelector('[data-edu="' + k + '"]');
+          if (!el) return;
+          if (el.type === 'checkbox') el.checked = !!v;
+          else el.value = Array.isArray(v) ? v.join(', ') : String(v);
+        });
+        const degree = card.querySelector('[data-edu="degree"]');
+        if (degree && degree.value) {
+          const isGrad = degree.value === '硕士' || degree.value === '博士';
+          card.querySelector('.grad-fields').style.display = isGrad ? 'block' : 'none';
+        }
+      });
+    } else {
+      addEduCard();
+    }
+    (data.experience || []).forEach(exp => {
+      addExpCard();
+      const card = $('exp-list').lastElementChild;
+      Object.entries(exp).forEach(([k, v]) => {
+        const el = card.querySelector('[data-exp="' + k + '"]');
+        if (el) el.value = String(v);
+      });
+    });
+    updateProfileCount();
+  }
+
+  function collectProfileFields() {
+    const fields = {};
+    document.querySelectorAll('[data-pf]').forEach(el => {
+      const key = el.dataset.pf;
+      if (el.type === 'checkbox') { fields[key] = el.checked; }
+      else { const v = el.value.trim(); if (v) fields[key] = v; }
+    });
+    fields.education = [];
+    document.querySelectorAll('#edu-list .repeat-card').forEach(card => {
+      const edu = {};
+      card.querySelectorAll('[data-edu]').forEach(el => {
+        const key = el.dataset.edu;
+        // 未勾选的复选框不写入，避免空卡片被当成「一段教育经历」追问
+        if (el.type === 'checkbox') { if (el.checked) edu[key] = true; }
+        else { const v = el.value.trim(); if (v) edu[key] = v; }
+      });
+      if (typeof edu.honors === 'string') {
+        edu.honors = edu.honors.split(/[,，]/).map(s => s.trim()).filter(Boolean);
+      }
+      if (Object.keys(edu).length) fields.education.push(edu);
+    });
+    fields.experience = [];
+    document.querySelectorAll('#exp-list .repeat-card').forEach(card => {
+      const exp = {};
+      card.querySelectorAll('[data-exp]').forEach(el => {
+        const v = el.value.trim(); if (v) exp[el.dataset.exp] = v;
+      });
+      if (Object.keys(exp).length) fields.experience.push(exp);
+    });
+    return fields;
+  }
+
+  function addEduCard() {
+    const list = $('edu-list');
+    const card = document.createElement('div');
+    card.className = 'repeat-card';
+    card.innerHTML = '<div class="row"><div><input data-edu="school" placeholder="学校 *"></div><div><select data-edu="degree"><option value="">学历 *</option><option value="本科">本科</option><option value="硕士">硕士</option><option value="博士">博士</option></select></div></div><div class="row" style="margin-top:8px"><div><input data-edu="major" placeholder="专业 *"></div><div><input data-edu="period" placeholder="就读时间 *，如 2022.09-2026.06"></div></div><div class="row" style="margin-top:8px"><div><input data-edu="gpa" placeholder="GPA / 排名（选填）"></div><div><input data-edu="honors" placeholder="荣誉（选填，逗号分隔）"></div></div><div class="grad-fields" style="display:none"><div class="row"><div><input data-edu="research_direction" placeholder="研究方向（选填）"></div><div><input data-edu="advisor" placeholder="导师（选填）"></div></div><div class="row" style="margin-top:8px"><div><input data-edu="lab" placeholder="实验室（选填）"></div><div><label style="margin:0;font-weight:400"><input type="checkbox" data-edu="is_double_first" style="width:auto;margin-right:6px">双一流 / 985 / 211</label></div></div></div><button class="link-btn remove-btn" type="button">移除这段</button>';
+    list.appendChild(card);
+    const degreeSelect = card.querySelector('[data-edu="degree"]');
+    degreeSelect.addEventListener('change', () => {
+      const isGrad = degreeSelect.value === '硕士' || degreeSelect.value === '博士';
+      card.querySelector('.grad-fields').style.display = isGrad ? 'block' : 'none';
+    });
+    card.querySelector('.remove-btn').addEventListener('click', () => { card.remove(); saveProfileFields(); });
+  }
+
+  function addExpCard() {
+    const list = $('exp-list');
+    const card = document.createElement('div');
+    card.className = 'repeat-card';
+    card.innerHTML = '<div class="row"><div><input data-exp="company" placeholder="公司 *"></div><div><input data-exp="role" placeholder="职位 *"></div></div><div class="row" style="margin-top:8px"><div><input data-exp="period" placeholder="时间 *，如 2023.07-2023.09"></div></div><label style="margin-top:8px">具体做了什么（选填）</label><textarea data-exp="description" style="min-height:64px" placeholder="填写真实任务与成果；留空时只保留经历骨架，并通过问题清单请你补充，不会自动编造工作内容。"></textarea><button class="link-btn remove-btn" type="button">移除这段</button>';
+    list.appendChild(card);
+    card.querySelector('.remove-btn').addEventListener('click', () => { card.remove(); saveProfileFields(); });
+  }
+
+  // ---------- 多提供商 API 配置 ----------
+  let settingsCache = null;
+
+  function showSettingsError(message) {
+    const box = $('settings-error');
+    if (!box) return;
+    box.textContent = message;
+    box.style.display = message ? 'block' : 'none';
+  }
+
+  function renderLlmFields(provider) {
+    const option = (settingsCache.llm_providers || []).find(item => item.id === provider);
+    if (!option) return;
+    const prefix = provider.toUpperCase();
+    $('llm-fields').innerHTML = `
+      <div class="settings-grid">
+        <div class="settings-field full">
+          <label>${escapeHtml(option.label)} API Key</label>
+          <input type="password" data-env="${prefix}_API_KEY" autocomplete="new-password" placeholder="${option.api_key_configured ? '已配置，留空保持不变；填写则覆盖' : '请输入 API Key'}">
+          <p class="hint"><span class="provider-status">${option.api_key_configured ? '密钥已就绪' : '尚未配置密钥'}</span> · 密钥不会回显</p>
+        </div>
+        <div class="settings-field"><label>模型名称</label><input data-env="${prefix}_MODEL" value="${escapeHtml(option.model || '')}" placeholder="模型名称"></div>
+        <div class="settings-field"><label>OpenAI 兼容 Base URL</label><input data-env="${prefix}_BASE_URL" value="${escapeHtml(option.base_url || '')}" placeholder="https://.../v1"></div>
+      </div>`;
+  }
+
+  async function loadSettings() {
+    const box = $('settings-content');
+    box.innerHTML = '<div class="empty">加载中…</div>';
+    try {
+      const res = await fetch('/settings');
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || '加载失败');
+      renderSettings(data);
+    } catch (e) { box.innerHTML = '<div class="empty">加载失败：' + escapeHtml(e.message) + '</div>'; }
+  }
+
+  function renderSettings(data, notice) {
+    settingsCache = data;
+    const box = $('settings-content');
+    const providerOptions = (data.llm_providers || []).map(item =>
+      `<option value="${escapeHtml(item.id)}" ${item.id === data.llm_provider ? 'selected' : ''}>${escapeHtml(item.label)}</option>`
+    ).join('');
+    const searchOptions = (data.search_providers || []).map(item =>
+      `<option value="${escapeHtml(item.id)}" ${item.id === data.search_provider ? 'selected' : ''}>${escapeHtml(item.label)}</option>`
+    ).join('');
+    const searchKeys = [
+      { id: 'bocha', env: 'BOCHA_API_KEY', label: '博查 API Key' },
+      { id: 'tavily', env: 'TAVILY_API_KEY', label: 'Tavily API Key' },
+      { id: 'serper', env: 'SERPER_API_KEY', label: 'Serper API Key' },
+    ].map(item => {
+      const option = (data.search_providers || []).find(p => p.id === item.id) || {};
+      return `<div class="settings-field"><label>${item.label}</label><input type="password" data-env="${item.env}" autocomplete="new-password" placeholder="${option.api_key_configured ? '已配置，留空保持不变' : '可选，填入后保存'}"></div>`;
+    }).join('');
+    const noticeHtml = notice
+      ? '<div class="notice" style="background:#edf9f4;border:1px solid #cceadd;padding:11px 13px;border-radius:10px;margin-bottom:14px">' + escapeHtml(notice) + '</div>'
+      : '';
+    box.innerHTML = noticeHtml + '<div class="error" id="settings-error" style="display:none"></div>' + `
+      <p class="hint">模型与搜索服务可独立选择。保存后立即更新现有会话；密钥只写入本地 .env，不会回显。</p>
+      <section class="settings-section">
+        <h3>生成模型</h3><p>用于关键词解读、JD 分析、项目解读与简历生成</p>
+        <div class="settings-field"><label>模型服务</label><select id="llm-provider" data-env="LLM_PROVIDER">${providerOptions}</select></div>
+        <div id="llm-fields" style="margin-top:12px"></div>
+        <div class="settings-field" style="margin-top:12px"><label>生成温度（0–1）</label><input type="number" min="0" max="1" step="0.1" data-env="DEEPSEEK_TEMPERATURE" value="${escapeHtml(data.temperature ?? 0.3)}"></div>
+      </section>
+      <section class="settings-section">
+        <h3>岗位搜索</h3><p>“自动选择”按博查、Tavily、Serper 顺序使用已配置服务，无密钥时进入明确标识的离线演示</p>
+        <div class="settings-field"><label>搜索服务</label><select data-env="SEARCH_PROVIDER">${searchOptions}</select></div>
+        <div class="settings-grid" style="margin-top:12px">${searchKeys}</div>
+      </section>
+      <section class="settings-section">
+        <h3>项目仓库（可选）</h3><p>用于读取私有 GitHub / Gitee 仓库；公开仓库无需填写</p>
+        <div class="settings-grid">
+          <div class="settings-field"><label>GitHub Token</label><input type="password" data-env="GITHUB_TOKEN" autocomplete="new-password" placeholder="${data.keys?.github_token ? '已配置，留空保持不变' : '可选'}"></div>
+          <div class="settings-field"><label>Gitee Token</label><input type="password" data-env="GITEE_TOKEN" autocomplete="new-password" placeholder="${data.keys?.gitee_token ? '已配置，留空保持不变' : '可选'}"></div>
+        </div>
+      </section>
+      <button class="save-btn" id="save-settings" type="button">保存并立即应用</button>
+      <p class="hint">当前模型：${escapeHtml(data.model || '未设置')} · 当前搜索：${escapeHtml(data.search_provider || '')} · 正规站点定向：${data.trusted_site_search ? '开启' : '关闭'}</p>`;
+    renderLlmFields(data.llm_provider);
+    $('llm-provider').addEventListener('change', event => renderLlmFields(event.target.value));
+    $('save-settings').addEventListener('click', saveSettings);
+  }
+
+  async function saveSettings() {
+    const updates = {};
+    $('settings-content').querySelectorAll('[data-env]').forEach(input => {
+      const value = input.value.trim();
+      if (value) updates[input.dataset.env] = value;
+    });
+    if (updates.LLM_PROVIDER === 'custom' && (!updates.CUSTOM_MODEL || !updates.CUSTOM_BASE_URL)) {
+      showSettingsError('自定义模型需要填写模型名称和 OpenAI 兼容 Base URL。'); return;
+    }
+    const button = $('save-settings');
+    button.disabled = true; button.textContent = '保存中…'; showSettingsError('');
+    try {
+      const res = await fetch('/settings', {
+        method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(updates)
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || '保存失败');
+      renderSettings(data.status, data.note || '配置已保存并立即生效。');
+      clearError();
+    } catch (e) {
+      showSettingsError('保存失败：' + e.message);
+      button.disabled = false; button.textContent = '保存并立即应用';
+    }
+  }
+
+  // ---------- 初始化 ----------
+  $('add-edu').addEventListener('click', addEduCard);
+  $('add-exp').addEventListener('click', addExpCard);
+  restoreProfileFields();
+  loadProjectUrls();
+  loadSearchSettings();
+  loadTemplates();
+  document.addEventListener('input', (e) => {
+    if (e.target.matches && e.target.matches('[data-pf],[data-edu],[data-exp]')) saveProfileFields();
+  });
+  document.addEventListener('change', (e) => {
+    if (e.target.matches && e.target.matches('[data-pf],[data-edu],[data-exp]')) saveProfileFields();
+  });
+
+  document.querySelectorAll('.tab').forEach(button => {
+    button.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      button.classList.add('active');
+      $('panel-' + button.dataset.tab).classList.add('active');
+      if (button.dataset.tab === 'feedback') loadFeedbackRecords();
+    });
+  });
+</script>
+</body>
+</html>

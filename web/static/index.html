@@ -324,7 +324,10 @@
   <aside class="drawer" id="profile-drawer" style="display:none">
     <div class="drawer-head">
       <span>个人档案 · 填一次常驻，生成简历自动带上</span>
-      <button class="close-btn" id="close-profile">×</button>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="secondary" id="clear-local-data" type="button" style="font-size:12px;padding:4px 8px">清空测试资料</button>
+        <button class="close-btn" id="close-profile">×</button>
+      </div>
     </div>
     <div class="drawer-body">
       <div class="field-group">
@@ -600,6 +603,12 @@
   $('toggle-profile').addEventListener('click', openDrawer);
   $('open-profile-header').addEventListener('click', openDrawer);
   $('close-profile').addEventListener('click', closeDrawer);
+  $('clear-local-data').addEventListener('click', () => {
+    if (!window.confirm('清空本机保存的姓名、电话、邮箱、个人档案和项目地址？此操作只影响当前浏览器。')) return;
+    ['career_profile_fields', 'career_project_urls', 'career_session']
+      .forEach(key => { try { localStorage.removeItem(key); } catch (e) { /* ignore */ } });
+    location.reload();
+  });
   $('drawer-overlay').addEventListener('click', closeDrawer);
 
   // 右上角密钥配置弹窗

@@ -107,7 +107,7 @@ Career Copilot 的目标是把这些环节做成一个**可运行的本地工作
 ### 安装
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/yyh9527J/career-copilot.git
 cd career-copilot
 python -m venv .venv
 # Windows

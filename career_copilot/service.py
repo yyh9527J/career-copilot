@@ -28,6 +28,7 @@ from career_copilot.match_score import (
     years_from_periods,
 )
 from career_copilot.project import analyze_project, fetch_project, project_profile_to_text
+from career_copilot.query_expansion import expand_job_queries
 from career_copilot.ranking import rank_results
 from career_copilot.resume import generate_resume
 from career_copilot.resume_knowledge import load_resume_knowledge
@@ -237,9 +238,16 @@ class CareerService:
         if freshness not in FRESHNESS_VALUES:
             raise ValueError(f"不支持的时间范围：{freshness}")
 
-        queries = [query]
+        queries = expand_job_queries(
+            query,
+            city=str(request.get("filter_city") or request.get("city") or ""),
+            role=str(request.get("filter_role") or ""),
+            max_variants=self.settings.search_query_variants,
+        )
         if self.settings.trusted_site_search and self.settings.trusted_site_query_count > 0:
-            queries += trusted_queries(query, self.settings.trusted_site_query_count)
+            for variant in trusted_queries(query, self.settings.trusted_site_query_count):
+                if variant not in queries:
+                    queries.append(variant)
         self.last_query_variants = queries
 
         started_at = now_text()
@@ -323,6 +331,11 @@ class CareerService:
         ]
         hidden_inactive = len(ranked) - len(visible)
         ranked = visible[:limit]
+        if len(ranked) < limit:
+            self.last_warnings.append(
+                f"请求 {limit} 条，当前搜索源实际返回 {len(ranked)} 条；"
+                "已启用同义岗位查询和正规站点定向查询，仍不足时请换关键词或直接用 BOSS/智联站内搜索。"
+            )
         if not ranked:
             if hidden_inactive:
                 raise ValueError(
@@ -346,6 +359,16 @@ class CareerService:
             + (f"；已投递/忽略隐藏 {hidden_inactive} 条" if hidden_inactive else "")
         )
         return ranked, self.last_mode
+
+    def search_fallback_links(self) -> list[dict]:
+        """搜索源不足时，给出可点击的平台站内搜索，不让用户卡在空结果里。"""
+        query = str(self.last_query or "").strip()
+        if not query:
+            return []
+        return [
+            {"name": site["name"], "url": site_search_url(site, query)}
+            for site in TRUSTED_JOB_SITES[:6]
+        ]
 
     def job_cards(self) -> list[dict]:
         """把搜索结果、JD 画像、匹配分析合并成前端可直接渲染的岗位卡片。

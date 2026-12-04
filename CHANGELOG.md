@@ -1,0 +1,31 @@
+# Changelog
+
+## 2026-12-04
+
+### Search recall
+
+- Added synonym query expansion for AI/backend/frontend/data/product/design/test/SRE roles.
+- Added configurable `SEARCH_QUERY_VARIANTS` (default 4) query groups.
+- Added shortfall warning when requested results are not returned by the upstream search provider.
+- Added clickable BOSS/智联/牛客/实习僧/猎聘/前程无忧/拉勾 site-search fallback links in the result page.
+- Kept `job_pk`/discussion/company links from being presented as job-detail links.
+
+### Candidate materials / context
+
+- Raised project source sampling: 40 files, 3000 chars/file, 20 code points.
+- Raised resume context budgets: profile 20000 chars, projects 12000 chars, extra notes 6000 chars.
+- Added a generated-resume quality audit: JD skill coverage, quantified outcomes, vague verbs, duplicate items, structure and one-page density.
+
+### Resume style
+
+- Added 8 role style profiles with body size, leading, section style, logo/color rules.
+- Added per-brand palette derivation: light tag background, border and separator colors from the Logo primary color.
+- Added full-width company title band for technical profiles; no small floating tag.
+- Fixed PDF pagination failure caused by nested title tables.
+
+### Privacy / repository
+
+- `.env` and secret files are ignored; only `.env.example` is committed.
+- Added a local test-data reset control and `?reset=1` URL.
+- Anonymized public test fixtures.
+- Rewrote Git author email history to a GitHub noreply address.

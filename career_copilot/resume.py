@@ -27,6 +27,7 @@ from career_copilot.resume_knowledge import (
     load_resume_knowledge,
     select_example_texts,
 )
+from career_copilot.resume_quality import audit_resume
 from career_copilot.rule_library import (
     build_rule_context,
     load_rule_library,
@@ -1214,13 +1215,13 @@ def generate_resume(profile_text: str, jd: dict, match: dict, llm=None,
     attribution_text = attribution_to_text(attribution)
     prompt = RESUME_PROMPT.format(
         job=format_jd_for_prompt(jd),
-        profile=profile_text[:12000],
+        profile=profile_text[:20000],
         match=format_match_for_prompt(match),
-        projects=projects_text[:6000],
+        projects=projects_text[:12000],
         user_answers=answers_text or "（用户暂未补充）",
         highlights=highlights_text or "（用户未确认任何亮点）",
         attribution=attribution_text or "（用户尚未确认项目归属）",
-        extra_notes=str(extra_notes or "").strip()[:4000] or "（无）",
+        extra_notes=str(extra_notes or "").strip()[:6000] or "（无）",
         template=template_context[:4000] or "（未提供模板，按标准结构组织）",
         guidelines=guidelines or "（未配置写作细则，按标准简历规范输出）",
         packaging=packaging[:2500] or "（未配置包装心法）",
@@ -1293,6 +1294,7 @@ def generate_resume(profile_text: str, jd: dict, match: dict, llm=None,
         "elapsed_ms": elapsed_ms,
         **_extract_usage(response),
     }
+    result["quality"] = audit_resume(result, jd)
     return result
 
 

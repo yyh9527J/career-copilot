@@ -63,6 +63,7 @@ class Settings(BaseSettings):
     serper_api_key: str = ""
     search_default_limit: int = 10
     search_max_limit: int = 30
+    search_query_variants: int = 4         # 主查询 + 同义岗位查询组，提升召回
     # ---------- 正规招聘站点偏好 ----------
     trusted_site_search: bool = True       # 追加站点定向查询，优先召回正规招聘站
     trusted_site_query_count: int = 2      # 额外定向查询数量（0 表示只用主查询）
@@ -84,9 +85,9 @@ class Settings(BaseSettings):
     # ---------- 深度代码挖掘与经历脚手架 ----------
     project_deep_read: bool = True        # 启用深读 + 代码工作点分析
     project_experience_scaffold: bool = True  # 启用实习职责模板候选
-    project_max_source_files: int = 25   # 单个项目采样的源码文件上限
-    project_max_source_chars: int = 2000  # 单个源码文件截断字符数
-    project_code_points_max: int = 12    # 代码工作点输出条数上限
+    project_max_source_files: int = 40   # 单个项目采样的源码文件上限
+    project_max_source_chars: int = 3000  # 单个源码文件截断字符数
+    project_code_points_max: int = 20    # 代码工作点输出条数上限
 
     # ---------- 简历与 JD ----------
     resume_output_dir: str = "exports/resumes"

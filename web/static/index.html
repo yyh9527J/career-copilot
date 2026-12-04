@@ -175,6 +175,8 @@
     .tabs button.active { background: #fff; color: var(--brand); box-shadow: 0 2px 8px rgba(30,40,70,.08); font-weight: 700; }
     .results-body { padding: 20px 24px 26px; }
     .meta { padding: 12px 14px; background: #f7f8fc; border-radius: 10px; font-size: 12px; }
+    .search-fallback { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 24px 0; font-size: 12px; color: #64748b; }
+    .search-fallback a { color: #2563eb; text-decoration: underline; text-underline-offset: 2px; }
     .job { border-color: #e2e6ef; border-radius: 15px; padding: 18px; margin-bottom: 14px; box-shadow: 0 2px 5px rgba(30,40,70,.02); transition: border-color .18s, box-shadow .18s; }
     .job:hover { border-color: #cfcde9; box-shadow: 0 8px 24px rgba(35,44,80,.06); }
     .job-head h3 { font-size: 16px; letter-spacing: -.025em; }
@@ -230,6 +232,9 @@
     .resume-paper .r-sep { color: var(--r-accent); font-weight: 600; margin: 0 5px; }
     .resume-paper .r-award { color: #2563eb; border-bottom: 1px solid #bfdbfe; padding-bottom: 1px; margin-bottom: 2px; }
     .resume-paper .r-suggest { margin-top: 16px; background: #f9fafb; border: 1px dashed #d1d5db; border-radius: 10px; padding: 10px 14px; }
+    .resume-paper .r-quality { margin-top: 14px; padding: 8px 10px; border: 1px solid #dbeafe; background: #f8fbff; border-radius: 8px; color: #475569; font-size: 12px; }
+    .resume-paper .r-quality strong { color: #1e3a8a; margin-right: 8px; }
+    .resume-paper .r-quality ul { margin: 5px 0 0; padding-left: 18px; }
     .resume-paper .r-suggest > h3 { color: #6b7280; border-bottom-color: #d1d5db; }
     .resume-paper .r-suggest ul { margin: 4px 0 0; padding-left: 18px; color: #6b7280; font-size: 12.5px; }
     .resume-downloads { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0 18px; }
@@ -416,6 +421,7 @@
       <div class="error" id="error" style="display:none"></div>
       <div class="warning" id="warnings" style="display:none"></div>
       <div class="meta" id="meta" style="display:none"></div>
+      <div id="search-fallback" class="search-fallback" style="display:none"></div>
       <div class="tabs">
         <button class="tab active" data-tab="jobs">岗位结果</button>
         <button class="tab" data-tab="resumes">定制简历</button>
@@ -1076,6 +1082,19 @@
   function render(data) {
     $('meta').style.display = 'block';
     $('meta').textContent = `关键词：${data.keywords || data.query} ｜ ${data.mode} ｜ 岗位 ${data.jobs.length} 个 ｜ 正规站点 ${data.trusted_count ?? 0} 条 ｜ 耗时 ${data.latency_ms} ms`;
+    const fallback = $('search-fallback');
+    fallback.innerHTML = '';
+    const requested = Number(data.requested_limit || 0);
+    const returned = Number(data.returned_count ?? data.jobs.length);
+    if (requested && returned < requested && data.fallback_links?.length) {
+      fallback.style.display = 'flex';
+      fallback.innerHTML = `<span>搜索源只返回 ${returned}/${requested} 条，可到平台继续找：</span>`
+        + data.fallback_links.map(item =>
+            `<a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.name)}</a>`
+          ).join('');
+    } else {
+      fallback.style.display = 'none';
+    }
 
     const jobsPanel = $('panel-jobs');
     jobsPanel.innerHTML = '';
@@ -1497,6 +1516,13 @@
       parts.push(section(sec.title, body));
     });
     if (resume.self_evaluation) parts.push(section('自我评价', `<p class="r-lead">${hl(resume.self_evaluation)}</p>`));
+    if (resume.quality) {
+      const q = resume.quality;
+      const qualityWarnings = (q.warnings || []).map(item => `<li>${h(item)}</li>`).join('');
+      parts.push(`<div class="r-quality"><strong>质量检查：${Number(q.score) || 0}/100</strong>
+        <span>JD 技能覆盖 ${Math.round((Number(q.keyword_coverage) || 0) * 100)}% ｜ 量化指标 ${Number(q.metric_count) || 0} 处</span>
+        ${qualityWarnings ? `<ul>${qualityWarnings}</ul>` : '<p>未发现明显结构问题，投递前仍请核对事实。</p>'}</div>`);
+    }
     if (resume.suggestions?.length) {
       const lis = resume.suggestions.map(s => `<li>${h(s)}</li>`).join('');
       parts.push(`<div class="r-suggest"><h3>投递前建议（不属于简历正文）</h3><ul>${lis}</ul></div>`);

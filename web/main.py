@@ -235,6 +235,9 @@ class RunResponse(BaseModel):
     proposed_highlights: list[dict[str, Any]] = Field(default_factory=list)
     query_variants: list[str] = Field(default_factory=list)
     trusted_count: int = 0
+    requested_limit: int = 0
+    returned_count: int = 0
+    fallback_links: list[dict[str, Any]] = Field(default_factory=list)
     trusted_sites: list[dict[str, Any]] = Field(default_factory=list)
     latency_ms: int
     warnings: list[str] = Field(default_factory=list)
@@ -577,6 +580,9 @@ def create_app(settings: Settings | None = None, llm=_UNSET) -> FastAPI:
                     projects=runtime.service.last_projects,
                     query_variants=runtime.service.last_query_variants,
                     trusted_count=runtime.service.last_trusted_count,
+                    requested_limit=int(request.search_limit or 10),
+                    returned_count=len(runtime.service.last_results),
+                    fallback_links=runtime.service.search_fallback_links(),
                     trusted_sites=all_trusted_sites(),
                     latency_ms=int((time.perf_counter() - started) * 1000),
                     warnings=runtime.service.last_warnings,

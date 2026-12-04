@@ -18,12 +18,14 @@ from career_copilot.jd import (
     parse_jd,
 )
 from career_copilot.matcher import match_profile, rank_matches
+from career_copilot.query_expansion import expand_job_queries
 from career_copilot.resume import (
     EMPTY_RESUME,
     _is_low_value_detail,
     generate_resume,
     resume_plain_text,
 )
+from career_copilot.resume_quality import audit_resume
 from career_copilot.service import job_link_kind
 from career_copilot.style_profiles import select_style_profile, style_to_text
 from career_copilot.trusted_sites import site_info
@@ -733,6 +735,27 @@ def test_job_link_kind_marks_discussion_and_company_pages():
     assert job_link_kind("https://www.nowcoder.com/discuss/353157") == "discussion"
     assert job_link_kind("https://www.zhipin.com/companys/abc.html") == "company"
     assert job_link_kind("https://www.zhipin.com/job_pk/abc.html") == "other"
+
+
+def test_expand_job_queries_adds_role_aliases():
+    queries = expand_job_queries("北京 AI应用开发 实习", city="北京")
+    assert queries[0] == "北京 AI应用开发 实习"
+    assert any("大模型应用开发" in query for query in queries)
+    assert len(queries) <= 4
+
+
+def test_audit_resume_flags_low_jd_coverage():
+    resume = {
+        "summary": "后端开发",
+        "skills": ["Python"],
+        "experience": [{
+            "responsibilities": ["负责接口开发"],
+            "outcomes": ["完成交付"],
+        }],
+    }
+    report = audit_resume(resume, {"skills": ["Python", "Redis", "MySQL"]})
+    assert report["keyword_coverage"] < 0.6
+    assert report["warnings"]
 
 
 def test_style_profile_selection_by_role():

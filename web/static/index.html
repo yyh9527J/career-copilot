@@ -465,6 +465,14 @@
 </div>
 <script>
   const $ = (id) => document.getElementById(id);
+  // 便于测试后彻底清空浏览器里保存的个人档案；访问 ?reset=1 即可
+  if (new URLSearchParams(location.search).get('reset') === '1') {
+    ['career_profile_fields', 'career_project_urls', 'career_session']
+      .forEach(key => { try { localStorage.removeItem(key); } catch (e) { /* ignore */ } });
+    const cleanUrl = new URL(location.href);
+    cleanUrl.searchParams.delete('reset');
+    history.replaceState({}, '', cleanUrl);
+  }
   let sessionId = localStorage.getItem('career_session') || null;
   let templatePath = '';
   let templateId = '';

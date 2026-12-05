@@ -1,0 +1,45 @@
+{
+  "source": "用户提供的 16 张截图（2026-12-05）",
+  "privacy": "原始图片与 OCR 文本不提交；本文件只含聚合结论，不含姓名、电话、邮箱、公司名",
+  "documents": {
+    "images": 16,
+    "resume_documents": 12,
+    "tutorial_documents": 1,
+    "paired_pages": 3,
+    "roles": ["后端/Java", "AI 应用/Agent", "产品经理", "游戏开发", "科研/读博", "行政人事"]
+  },
+  "targets": {
+    "skill_groups": [2, 4],
+    "skill_items_per_group": [3, 6],
+    "skill_items_total_max": 24,
+    "bullet_chars": [30, 80],
+    "bullet_chars_max": 100,
+    "bullets_per_section": [2, 4],
+    "total_bullets_max": 14,
+    "jingtong_max": 1,
+    "shulian_max": 2,
+    "metric_bullets_min": 1,
+    "self_evaluation_sentences": [0, 3]
+  },
+  "observations": [
+    "强样本先用结果/范围开头，再解释做法；数字必须能说明口径。",
+    "强项目按背景/痛点、个人动作、技术方案、结果组织，而不是功能清单。",
+    "技能栏通常 2-4 组，按语言/框架/数据/工具分组；技能墙是最明显的反模式。",
+    "简历正文通常省略第一人称，弱动词开头的 bullet 占比高时读起来像岗位说明书。",
+    "自我评价不是必填；有 2 段以上经历时，写不好反而挤占项目版面。",
+    "教程样本明确提醒：不写团员/年龄/婚育，985/211/QS 要标，项目要写落地状态，无实习用项目补位。"
+  ],
+  "anti_patterns": [
+    "8 条编号技能，每条 100+ 字",
+    "一段项目 10+ 条 bullet，平均 100+ 字",
+    "通篇负责/参与/协助，没有个人动作和结果",
+    "精通/熟练掌握/深入理解堆叠，但项目里没有对应证据",
+    "自我评价复述 summary 或 bullets",
+    "只写使用了什么框架，不写业务场景、难点、结果"
+  ],
+  "limitations": [
+    "样本来自不同岗位和资历，只能校准写法，不能当同一岗位的标准答案。",
+    "OCR 存在错字和串行，未把原文当作事实库。",
+    "真实生成质量仍需同岗位、同候选人背景的 A/B 评测。"
+  ]
+}

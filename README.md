@@ -103,7 +103,9 @@ Career Copilot 的目标是把这些环节做成一个**可运行的本地工作
 
 - `eval/` 提供可重复的 golden cases：检查关键词、禁词、量化数、JD 覆盖、条目预算与项目召回；
 - 运行 `python eval/run_eval.py` 即得到通过率、平均质量分、coverage、recall@3、MRR；
-- 当前 4 个合成样本覆盖后端 / Agent / 前端 / 数据分析，基线为 4/4 通过、recall@3 100%、MRR 0.875；
+- 当前 4 个合成样本覆盖后端 / Agent / 前端 / 数据分析，基线为 4/4 通过、recall@3 100%、MRR 0.88；
+- `style_cases.jsonl` 增加 2 个紧凑写法样本，单独检查技能墙、过度“精通”、bullet 长度、弱动词与写法分；
+- 写法规则从 12 份真实简历样本中校准（只保留聚合结论，原始截图不入库）：`eval/real_resumes/`；
 - 项目检索从纯 BM25 升级为 **BM25 + JD 技能精确命中** 的混合排序，减少“技术栈明明匹配但被长文本挤掉”的情况；
 - 这是离线、确定性评测，不调用 LLM，适合做 prompt / 检索 / 清洗改动的回归门禁。真实生成样本可按 `eval/README.md` 替换 `resume` 字段。
 
@@ -172,7 +174,7 @@ python -m pytest -q
 python -m ruff check career_copilot web tests cli.py
 ```
 
-当前测试结果：**231 passed**。
+当前测试结果：**239 passed**。
 
 ---
 

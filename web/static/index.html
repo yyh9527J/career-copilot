@@ -1519,7 +1519,7 @@
     if (resume.quality) {
       const q = resume.quality;
       const qualityWarnings = (q.warnings || []).map(item => `<li>${h(item)}</li>`).join('');
-      parts.push(`<div class="r-quality"><strong>质量检查：${Number(q.score) || 0}/100</strong>
+      parts.push(`<div class="r-quality"><strong>质量检查：${Number(q.score) || 0}/100${q.style_score !== undefined ? ` ｜ 写法 ${Number(q.style_score) || 0}/100` : ''}</strong>
         <span>JD 技能覆盖 ${Math.round((Number(q.keyword_coverage) || 0) * 100)}% ｜ 量化指标 ${Number(q.metric_count) || 0} 处</span>
         ${qualityWarnings ? `<ul>${qualityWarnings}</ul>` : '<p>未发现明显结构问题，投递前仍请核对事实。</p>'}</div>`);
     }

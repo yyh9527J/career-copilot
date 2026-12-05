@@ -108,11 +108,38 @@ def evaluate_case(case: dict) -> dict:
     if max_bullets:
         checks.append(_check("bullet_budget", bullets <= max_bullets, f"{bullets} / 最多 {max_bullets}"))
 
+    style = audit.get("style") or {}
+    max_skill_items = int(expected.get("max_skill_items") or 0)
+    if max_skill_items:
+        actual = style.get("skill_item_count", 0)
+        checks.append(_check("skill_wall", actual <= max_skill_items, f"{actual} / 最多 {max_skill_items}"))
+
+    max_jingtong = int(expected.get("max_jingtong") or 0)
+    if max_jingtong:
+        actual = (style.get("claim_counts") or {}).get("精通", 0)
+        checks.append(_check("jingtong_claims", actual <= max_jingtong, f"{actual} / 最多 {max_jingtong}"))
+
+    max_bullet_chars = int(expected.get("max_bullet_chars") or 0)
+    if max_bullet_chars:
+        actual = style.get("max_bullet_chars", 0)
+        checks.append(_check("bullet_length", actual <= max_bullet_chars, f"{actual} / 最多 {max_bullet_chars} 字"))
+
+    max_weak_starts = int(expected.get("max_weak_starts") or 0)
+    if max_weak_starts:
+        actual = style.get("weak_start_count", 0)
+        checks.append(_check("weak_verbs", actual <= max_weak_starts, f"{actual} / 最多 {max_weak_starts}"))
+
+    min_style_score = float(expected.get("min_style_score") or 0)
+    if min_style_score:
+        actual = style.get("style_score", 0)
+        checks.append(_check("style_score", actual >= min_style_score, f"{actual} / 至少 {min_style_score}"))
+
     pass_checks = all(item["passed"] for item in checks)
     return {
         "id": str(case.get("id")),
         "passed": pass_checks,
         "score": audit["score"],
+        "style_score": style.get("style_score", 0),
         "keyword_coverage": audit["keyword_coverage"],
         "metric_count": audit["metric_count"],
         "checks": checks,
@@ -172,9 +199,11 @@ def run_evaluation(cases: list[dict]) -> dict:
         "passed": passed,
         "pass_rate": round(passed / total, 3) if total else 0.0,
         "avg_score": round(mean(item["score"] for item in results), 1) if results else 0.0,
+        "avg_style_score": round(mean(item["style_score"] for item in results), 1) if results else 0.0,
         "avg_coverage": round(mean(item["keyword_coverage"] for item in results), 3) if results else 0.0,
         "recall_at_k": round(mean(item["recall_at_k"] for item in retrievals), 3) if retrievals else 0.0,
         "mrr": round(mean(item["mrr"] for item in retrievals), 3) if retrievals else 0.0,
+        "retrieval_total": len(retrievals),
         "cases": results,
     }
 
@@ -183,8 +212,12 @@ def format_report(summary: dict) -> str:
     lines = [
         "Career Copilot 离线评测",
         f"样本 {summary['total']} 个｜通过 {summary['passed']} 个｜通过率 {summary['pass_rate']:.0%}",
-        f"平均质量分 {summary['avg_score']}｜JD 覆盖 {summary['avg_coverage']:.0%}",
-        f"项目召回 recall@3 {summary['recall_at_k']:.0%}｜MRR {summary['mrr']:.2f}",
+        f"平均质量分 {summary['avg_score']}｜写法分 {summary['avg_style_score']}｜JD 覆盖 {summary['avg_coverage']:.0%}",
+        (
+            f"项目召回 recall@3 {summary['recall_at_k']:.0%}｜MRR {summary['mrr']:.2f}"
+            if summary.get("retrieval_total")
+            else "项目召回：本批样本未提供人工标注，跳过 recall/MRR"
+        ),
         "",
     ]
     for case in summary["cases"]:

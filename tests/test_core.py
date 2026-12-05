@@ -26,6 +26,7 @@ from career_copilot.resume import (
     resume_plain_text,
 )
 from career_copilot.resume_quality import audit_resume
+from career_copilot.resume_style import audit_style
 from career_copilot.service import job_link_kind
 from career_copilot.style_profiles import select_style_profile, style_to_text
 from career_copilot.template_fill import fill_docx_template
@@ -779,6 +780,22 @@ def test_audit_resume_flags_low_jd_coverage():
     report = audit_resume(resume, {"skills": ["Python", "Redis", "MySQL"]})
     assert report["keyword_coverage"] < 0.6
     assert report["warnings"]
+    assert 0 <= report["style_score"] <= 100
+    assert "style" in report
+
+
+def test_audit_style_flags_skill_wall_and_long_bullets():
+    resume = {
+        "skills": [f"技能{i}" for i in range(30)],
+        "experience": [{
+            "responsibilities": ["负责" + "很长的描述" * 30],
+            "outcomes": [],
+        }],
+    }
+    report = audit_style(resume)
+    assert report["style_score"] < 100
+    assert any("技能" in item for item in report["warnings"])
+    assert any("最长 bullet" in item for item in report["warnings"])
 
 
 def test_style_profile_selection_by_role():

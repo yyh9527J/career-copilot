@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from collections import Counter
 
+from career_copilot.resume_style import audit_style
+
 VAGUE_PATTERNS = (
     "负责了", "参与了", "熟悉", "了解", "具备", "良好的", "较强的",
     "积极", "认真", "沟通能力", "学习能力", "抗压",
@@ -96,6 +98,10 @@ def audit_resume(resume: dict, jd: dict | None = None) -> dict:
     if total_bullets > 16:
         warnings.append(f"职责/成果共 {total_bullets} 条，可能超过一页，建议精简到 10–14 条")
 
+    # 6. 真实简历写法约束：技能墙、过度自称、bullet 过长、弱动词开头、自我评价复述
+    style = audit_style(resume)
+    warnings.extend(style["warnings"][:2])
+
     score = 100
     score -= min(30, max(0, round((0.6 - coverage) * 50))) if jd_skills else 0
     score -= 12 if not metric_count else 0
@@ -103,10 +109,13 @@ def audit_resume(resume: dict, jd: dict | None = None) -> dict:
     score -= 10 if duplicates else 0
     score -= 10 if not sections else 0
     score -= 8 if total_bullets > 16 else 0
+    score -= round((100 - style["style_score"]) * 0.15)
     score = max(0, min(100, score))
 
     return {
         "score": score,
+        "style_score": style["style_score"],
+        "style": style,
         "keyword_coverage": coverage,
         "matched_skills": matched,
         "missing_skills": missing,

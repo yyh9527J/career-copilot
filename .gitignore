@@ -19,6 +19,9 @@ build/
 venv/
 .envrc
 
+# 本地临时素材（真实简历截图 / OCR 原文，含个人信息，不提交）
+.tmp/
+
 # 测试与工具缓存
 .pytest_cache/
 .ruff_cache/
@@ -38,6 +41,7 @@ data/templates/
 !data/templates/demo.txt
 tmp_*
 *.log
+/CON
 
 # IDE / OS
 .idea/

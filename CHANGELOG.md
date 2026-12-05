@@ -2,12 +2,19 @@
 
 ## 2026-12-05
 
+### Real-resume style calibration
+
+- Added `career_copilot/resume_style.py` and wired a 0–100 writing-style score into the quality report.
+- Added `eval/style_cases.jsonl` (2 compact cases) and style checks for skill walls, overclaiming, long bullets and weak verbs.
+- Calibrated six writing rules from 12 anonymized resume samples; raw screenshots/OCR stay local under `.tmp/` and are not committed.
+- Updated `rules.md`, `RESUME_PROMPT` and the Web quality panel; full suite is 239 passed.
+
 ### Evaluation / retrieval
 
 - Added an offline golden-case evaluation harness in `eval/`: pass rate, quality score, JD keyword coverage, metric count, bullet budget and project recall@3/MRR.
 - Added 4 synthetic cases covering backend, Agent, frontend and data-analysis roles; baseline 4/4 pass, recall@3 100%, MRR 0.875.
 - Upgraded project retrieval from BM25-only to a hybrid of normalized BM25 (0.65) and exact JD-skill overlap (0.35), with an offline regression test.
-- Added `tests/test_evaluation.py`; full suite is 235 passed.
+- Added `tests/test_evaluation.py`; full suite is 239 passed.
 
 ## 2026-12-04
 

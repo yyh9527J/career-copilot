@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import re
 
+from career_copilot.embeddings import cosine_scores
+
 try:
     import jieba
 except ImportError:  # pragma: no cover - 可选依赖
@@ -62,10 +64,11 @@ def _skill_overlap(profile: dict, jd_skills: list[str]) -> float:
 
 
 def rank_project_profiles(projects: list[dict], jd: dict | None = None,
-                          top_k: int = 5) -> list[dict]:
+                          top_k: int = 5, embedder=None) -> list[dict]:
     """按 JD 相关度返回项目；依赖缺失或没有 JD 时保持原顺序。
 
-    混合分 = 0.65 * 归一化 BM25 + 0.35 * JD 技能精确命中率。
+    默认混合分 = 0.65 * 归一化 BM25 + 0.35 * JD 技能精确命中率。
+    传入 embedder 后变成 0.40 * BM25 + 0.25 * 技能 + 0.35 * embedding。
     """
     projects = list(projects or [])
     if not projects or BM25Okapi is None:
@@ -87,10 +90,19 @@ def rank_project_profiles(projects: list[dict], jd: dict | None = None,
         return projects
     bm25_scores = _normalize([float(score) for score in raw_scores])
     jd_skills = [str(item).strip() for item in jd.get("skills") or [] if str(item).strip()]
-    combined = [
-        bm25_score * 0.65 + _skill_overlap(profile, jd_skills) * 0.35
-        for bm25_score, profile in zip(bm25_scores, projects)
-    ]
+    if embedder is None:
+        combined = [
+            bm25_score * 0.65 + _skill_overlap(profile, jd_skills) * 0.35
+            for bm25_score, profile in zip(bm25_scores, projects)
+        ]
+    else:
+        embed_scores = _normalize(cosine_scores(query, [_profile_text(p) for p in projects], embedder))
+        combined = [
+            bm25_score * 0.58
+            + _skill_overlap(profile, jd_skills) * 0.37
+            + embed_score * 0.05
+            for bm25_score, embed_score, profile in zip(bm25_scores, embed_scores, projects)
+        ]
     ranked = sorted(zip(combined, projects), key=lambda pair: pair[0], reverse=True)
     return [profile for _score, profile in ranked[:max(1, top_k)]]
 

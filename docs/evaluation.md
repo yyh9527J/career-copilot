@@ -92,12 +92,43 @@ python eval/run_live_benchmark.py \
 
 它降低「模型顺手编数字」的概率，但不能证明每条业务结果真实；投递前仍需本人核对。
 
-## 7. 还没做的评测
+## 7. 检索消融（合成回归集）
+
+`eval/retrieval_cases.jsonl` 有 50 条用例（10 个角色族 × 5 种问法），每条 10 个项目档案、3 个相关项目。运行：
+
+```bash
+python eval/run_retrieval_eval.py --compare
+```
+
+当前结果（2026-12）：
+
+| 模式 | Recall@5 | MRR | nDCG@5 |
+|---|---|---|---|
+| BM25 + 技能（默认） | 0.80 | 1.00 | 0.802 |
+| + 哈希 embedding | 0.78 | 1.00 | 0.786 |
+
+**关键结论**：离线哈希向量不是语义模型，加入后反而下降；因此生产默认仍用 BM25 + 技能，embedding 只在显式 `--mode hybrid` 或配置真实 embedding 时启用。没有真实 embedding 的增益，就不把它写成“混合检索提升”。
+
+**边界**：用例是合成的角色族回归集，不是 50 条人工标注真实 JD；项目档案也是模板化文本。它只能证明“检索改动是否退化”，不能当招聘准确率。
+
+## 8. 证据核验与 LLM judge
+
+`eval/hallucination_cases.jsonl` 50 条合成 claim（20 supported / 10 weak / 20 unsupported），运行：
+
+```bash
+python eval/run_hallucination_eval.py
+```
+
+当前账本在合成集上 accuracy 1.0、unsupported precision/recall 1.0。**这是合成规则回归，不是真实简历上的准确率**；真实简历含 PII，未入库。
+
+`eval/llm_judge.py` 提供四维 rubric 与 Spearman 计算；`eval/run_judge.py` 需要真实模型 key。`eval/judge_calibration.jsonl` 有 30 条样本，但 `labeler` 全部是 `synthetic`，只能验证解析/排序链路，**不能声称与人类评分一致**。真实人工校准仍未完成。
+
+## 9. 还没做的评测
 
 - 多候选人、多岗位族的分层评测；
 - 人工双评 + 一致性系数；
-- LLM judge 与人工评分的相关性校准；
-- 检索 recall@k / nDCG 的 50 JD 标注集；
+- 真实 50 JD 的项目级相关性标注与真实 embedding 对比；
+- 人工评分版 judge 校准（当前只有 synthetic 链路）；
 - 公网演示的真实用户漏斗。
 
-这些是下一阶段（P1–P3）的工作，不应在 README 里提前写成已完成。
+这些是 P3/后续工作，不应在 README 里提前写成已完成。

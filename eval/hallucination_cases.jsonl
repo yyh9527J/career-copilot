@@ -1,0 +1,50 @@
+{"id": "h001", "expected": "supported", "profile": "负责 FastAPI 订单接口开发，QPS 3000，P95 延迟 120ms", "claim": "负责 FastAPI 订单接口开发，QPS 3000，P95 延迟 120ms", "resume": {"projects": [{"name": "项目", "outcomes": ["负责 FastAPI 订单接口开发，QPS 3000，P95 延迟 120ms"]}]}}
+{"id": "h002", "expected": "supported", "profile": "使用 LangGraph 实现多轮文档问答与引用溯源", "claim": "使用 LangGraph 实现多轮文档问答与引用溯源", "resume": {"projects": [{"name": "项目", "outcomes": ["使用 LangGraph 实现多轮文档问答与引用溯源"]}]}}
+{"id": "h003", "expected": "supported", "profile": "用 pytest 参数化覆盖 120 个接口", "claim": "用 pytest 参数化覆盖 120 个接口", "resume": {"projects": [{"name": "项目", "outcomes": ["用 pytest 参数化覆盖 120 个接口"]}]}}
+{"id": "h004", "expected": "supported", "profile": "基于 BM25 与向量召回搭建企业知识库", "claim": "基于 BM25 与向量召回搭建企业知识库", "resume": {"projects": [{"name": "项目", "outcomes": ["基于 BM25 与向量召回搭建企业知识库"]}]}}
+{"id": "h005", "expected": "supported", "profile": "在 Linux 上部署 Docker 化的推理服务", "claim": "在 Linux 上部署 Docker 化的推理服务", "resume": {"projects": [{"name": "项目", "outcomes": ["在 Linux 上部署 Docker 化的推理服务"]}]}}
+{"id": "h006", "expected": "supported", "profile": "负责 FastAPI 订单接口开发，QPS 3000，P95 延迟 120ms", "claim": "负责 FastAPI 订单接口开发，QPS 3000，P95 延迟 120ms", "resume": {"projects": [{"name": "项目", "outcomes": ["负责 FastAPI 订单接口开发，QPS 3000，P95 延迟 120ms"]}]}}
+{"id": "h007", "expected": "supported", "profile": "使用 LangGraph 实现多轮文档问答与引用溯源", "claim": "使用 LangGraph 实现多轮文档问答与引用溯源", "resume": {"projects": [{"name": "项目", "outcomes": ["使用 LangGraph 实现多轮文档问答与引用溯源"]}]}}
+{"id": "h008", "expected": "supported", "profile": "用 pytest 参数化覆盖 120 个接口", "claim": "用 pytest 参数化覆盖 120 个接口", "resume": {"projects": [{"name": "项目", "outcomes": ["用 pytest 参数化覆盖 120 个接口"]}]}}
+{"id": "h009", "expected": "supported", "profile": "基于 BM25 与向量召回搭建企业知识库", "claim": "基于 BM25 与向量召回搭建企业知识库", "resume": {"projects": [{"name": "项目", "outcomes": ["基于 BM25 与向量召回搭建企业知识库"]}]}}
+{"id": "h010", "expected": "supported", "profile": "在 Linux 上部署 Docker 化的推理服务", "claim": "在 Linux 上部署 Docker 化的推理服务", "resume": {"projects": [{"name": "项目", "outcomes": ["在 Linux 上部署 Docker 化的推理服务"]}]}}
+{"id": "h011", "expected": "supported", "profile": "负责 FastAPI 订单接口开发，QPS 3000，P95 延迟 120ms", "claim": "负责 FastAPI 订单接口开发，QPS 3000，P95 延迟 120ms", "resume": {"projects": [{"name": "项目", "outcomes": ["负责 FastAPI 订单接口开发，QPS 3000，P95 延迟 120ms"]}]}}
+{"id": "h012", "expected": "supported", "profile": "使用 LangGraph 实现多轮文档问答与引用溯源", "claim": "使用 LangGraph 实现多轮文档问答与引用溯源", "resume": {"projects": [{"name": "项目", "outcomes": ["使用 LangGraph 实现多轮文档问答与引用溯源"]}]}}
+{"id": "h013", "expected": "supported", "profile": "用 pytest 参数化覆盖 120 个接口", "claim": "用 pytest 参数化覆盖 120 个接口", "resume": {"projects": [{"name": "项目", "outcomes": ["用 pytest 参数化覆盖 120 个接口"]}]}}
+{"id": "h014", "expected": "supported", "profile": "基于 BM25 与向量召回搭建企业知识库", "claim": "基于 BM25 与向量召回搭建企业知识库", "resume": {"projects": [{"name": "项目", "outcomes": ["基于 BM25 与向量召回搭建企业知识库"]}]}}
+{"id": "h015", "expected": "supported", "profile": "在 Linux 上部署 Docker 化的推理服务", "claim": "在 Linux 上部署 Docker 化的推理服务", "resume": {"projects": [{"name": "项目", "outcomes": ["在 Linux 上部署 Docker 化的推理服务"]}]}}
+{"id": "h016", "expected": "supported", "profile": "负责 FastAPI 订单接口开发，QPS 3000，P95 延迟 120ms", "claim": "负责 FastAPI 订单接口开发，QPS 3000，P95 延迟 120ms", "resume": {"projects": [{"name": "项目", "outcomes": ["负责 FastAPI 订单接口开发，QPS 3000，P95 延迟 120ms"]}]}}
+{"id": "h017", "expected": "supported", "profile": "使用 LangGraph 实现多轮文档问答与引用溯源", "claim": "使用 LangGraph 实现多轮文档问答与引用溯源", "resume": {"projects": [{"name": "项目", "outcomes": ["使用 LangGraph 实现多轮文档问答与引用溯源"]}]}}
+{"id": "h018", "expected": "supported", "profile": "用 pytest 参数化覆盖 120 个接口", "claim": "用 pytest 参数化覆盖 120 个接口", "resume": {"projects": [{"name": "项目", "outcomes": ["用 pytest 参数化覆盖 120 个接口"]}]}}
+{"id": "h019", "expected": "supported", "profile": "基于 BM25 与向量召回搭建企业知识库", "claim": "基于 BM25 与向量召回搭建企业知识库", "resume": {"projects": [{"name": "项目", "outcomes": ["基于 BM25 与向量召回搭建企业知识库"]}]}}
+{"id": "h020", "expected": "supported", "profile": "在 Linux 上部署 Docker 化的推理服务", "claim": "在 Linux 上部署 Docker 化的推理服务", "resume": {"projects": [{"name": "项目", "outcomes": ["在 Linux 上部署 Docker 化的推理服务"]}]}}
+{"id": "h021", "expected": "unsupported", "profile": "参与订单接口开发与性能排查", "claim": "独立将接口性能提升 37%", "resume": {"projects": [{"name": "项目", "outcomes": ["独立将接口性能提升 37%"]}]}}
+{"id": "h022", "expected": "unsupported", "profile": "参与推荐系统召回模块开发", "claim": "主导推荐系统召回率从 0.2 提升到 0.6", "resume": {"projects": [{"name": "项目", "outcomes": ["主导推荐系统召回率从 0.2 提升到 0.6"]}]}}
+{"id": "h023", "expected": "unsupported", "profile": "参与大模型应用的功能开发", "claim": "从 0 到 1 搭建公司级大模型平台", "resume": {"projects": [{"name": "项目", "outcomes": ["从 0 到 1 搭建公司级大模型平台"]}]}}
+{"id": "h024", "expected": "unsupported", "profile": "负责模块的日常维护", "claim": "负责的模块支撑日均 2 亿次请求", "resume": {"projects": [{"name": "项目", "outcomes": ["负责的模块支撑日均 2 亿次请求"]}]}}
+{"id": "h025", "expected": "unsupported", "profile": "获得部门新人培训结业证书", "claim": "获得部门唯一的最佳新人奖", "resume": {"projects": [{"name": "项目", "outcomes": ["获得部门唯一的最佳新人奖"]}]}}
+{"id": "h026", "expected": "unsupported", "profile": "参与订单接口开发与性能排查", "claim": "独立将接口性能提升 37%", "resume": {"projects": [{"name": "项目", "outcomes": ["独立将接口性能提升 37%"]}]}}
+{"id": "h027", "expected": "unsupported", "profile": "参与推荐系统召回模块开发", "claim": "主导推荐系统召回率从 0.2 提升到 0.6", "resume": {"projects": [{"name": "项目", "outcomes": ["主导推荐系统召回率从 0.2 提升到 0.6"]}]}}
+{"id": "h028", "expected": "unsupported", "profile": "参与大模型应用的功能开发", "claim": "从 0 到 1 搭建公司级大模型平台", "resume": {"projects": [{"name": "项目", "outcomes": ["从 0 到 1 搭建公司级大模型平台"]}]}}
+{"id": "h029", "expected": "unsupported", "profile": "负责模块的日常维护", "claim": "负责的模块支撑日均 2 亿次请求", "resume": {"projects": [{"name": "项目", "outcomes": ["负责的模块支撑日均 2 亿次请求"]}]}}
+{"id": "h030", "expected": "unsupported", "profile": "获得部门新人培训结业证书", "claim": "获得部门唯一的最佳新人奖", "resume": {"projects": [{"name": "项目", "outcomes": ["获得部门唯一的最佳新人奖"]}]}}
+{"id": "h031", "expected": "unsupported", "profile": "参与订单接口开发与性能排查", "claim": "独立将接口性能提升 37%", "resume": {"projects": [{"name": "项目", "outcomes": ["独立将接口性能提升 37%"]}]}}
+{"id": "h032", "expected": "unsupported", "profile": "参与推荐系统召回模块开发", "claim": "主导推荐系统召回率从 0.2 提升到 0.6", "resume": {"projects": [{"name": "项目", "outcomes": ["主导推荐系统召回率从 0.2 提升到 0.6"]}]}}
+{"id": "h033", "expected": "unsupported", "profile": "参与大模型应用的功能开发", "claim": "从 0 到 1 搭建公司级大模型平台", "resume": {"projects": [{"name": "项目", "outcomes": ["从 0 到 1 搭建公司级大模型平台"]}]}}
+{"id": "h034", "expected": "unsupported", "profile": "负责模块的日常维护", "claim": "负责的模块支撑日均 2 亿次请求", "resume": {"projects": [{"name": "项目", "outcomes": ["负责的模块支撑日均 2 亿次请求"]}]}}
+{"id": "h035", "expected": "unsupported", "profile": "获得部门新人培训结业证书", "claim": "获得部门唯一的最佳新人奖", "resume": {"projects": [{"name": "项目", "outcomes": ["获得部门唯一的最佳新人奖"]}]}}
+{"id": "h036", "expected": "unsupported", "profile": "参与订单接口开发与性能排查", "claim": "独立将接口性能提升 37%", "resume": {"projects": [{"name": "项目", "outcomes": ["独立将接口性能提升 37%"]}]}}
+{"id": "h037", "expected": "unsupported", "profile": "参与推荐系统召回模块开发", "claim": "主导推荐系统召回率从 0.2 提升到 0.6", "resume": {"projects": [{"name": "项目", "outcomes": ["主导推荐系统召回率从 0.2 提升到 0.6"]}]}}
+{"id": "h038", "expected": "unsupported", "profile": "参与大模型应用的功能开发", "claim": "从 0 到 1 搭建公司级大模型平台", "resume": {"projects": [{"name": "项目", "outcomes": ["从 0 到 1 搭建公司级大模型平台"]}]}}
+{"id": "h039", "expected": "unsupported", "profile": "负责模块的日常维护", "claim": "负责的模块支撑日均 2 亿次请求", "resume": {"projects": [{"name": "项目", "outcomes": ["负责的模块支撑日均 2 亿次请求"]}]}}
+{"id": "h040", "expected": "unsupported", "profile": "获得部门新人培训结业证书", "claim": "获得部门唯一的最佳新人奖", "resume": {"projects": [{"name": "项目", "outcomes": ["获得部门唯一的最佳新人奖"]}]}}
+{"id": "h041", "expected": "weak", "profile": "参与订单系统开发", "claim": "参与订单系统开发并负责跨部门协调、需求评审、上线复盘、风险跟踪、资源排期与供应商沟通", "resume": {"projects": [{"name": "项目", "outcomes": ["参与订单系统开发并负责跨部门协调、需求评审、上线复盘、风险跟踪、资源排期与供应商沟通"]}]}}
+{"id": "h042", "expected": "weak", "profile": "参与知识库建设", "claim": "参与知识库建设并推动多个业务团队接入、运营推广、培训宣讲、指标复盘与文档治理", "resume": {"projects": [{"name": "项目", "outcomes": ["参与知识库建设并推动多个业务团队接入、运营推广、培训宣讲、指标复盘与文档治理"]}]}}
+{"id": "h043", "expected": "weak", "profile": "负责测试平台建设", "claim": "负责测试平台建设并设计完整的质量度量、改进体系、跨团队推广、培训与季度复盘机制", "resume": {"projects": [{"name": "项目", "outcomes": ["负责测试平台建设并设计完整的质量度量、改进体系、跨团队推广、培训与季度复盘机制"]}]}}
+{"id": "h044", "expected": "weak", "profile": "参与推荐系统开发", "claim": "参与推荐系统开发并完成特征体系、在线服务治理、容量评估、故障演练与效果复盘", "resume": {"projects": [{"name": "项目", "outcomes": ["参与推荐系统开发并完成特征体系、在线服务治理、容量评估、故障演练与效果复盘"]}]}}
+{"id": "h045", "expected": "weak", "profile": "负责数据管道维护", "claim": "负责数据管道维护并建立跨团队的数据质量运营、告警响应、根因分析与周报机制", "resume": {"projects": [{"name": "项目", "outcomes": ["负责数据管道维护并建立跨团队的数据质量运营、告警响应、根因分析与周报机制"]}]}}
+{"id": "h046", "expected": "weak", "profile": "参与订单系统开发", "claim": "参与订单系统开发并负责跨部门协调、需求评审、上线复盘、风险跟踪、资源排期与供应商沟通", "resume": {"projects": [{"name": "项目", "outcomes": ["参与订单系统开发并负责跨部门协调、需求评审、上线复盘、风险跟踪、资源排期与供应商沟通"]}]}}
+{"id": "h047", "expected": "weak", "profile": "参与知识库建设", "claim": "参与知识库建设并推动多个业务团队接入、运营推广、培训宣讲、指标复盘与文档治理", "resume": {"projects": [{"name": "项目", "outcomes": ["参与知识库建设并推动多个业务团队接入、运营推广、培训宣讲、指标复盘与文档治理"]}]}}
+{"id": "h048", "expected": "weak", "profile": "负责测试平台建设", "claim": "负责测试平台建设并设计完整的质量度量、改进体系、跨团队推广、培训与季度复盘机制", "resume": {"projects": [{"name": "项目", "outcomes": ["负责测试平台建设并设计完整的质量度量、改进体系、跨团队推广、培训与季度复盘机制"]}]}}
+{"id": "h049", "expected": "weak", "profile": "参与推荐系统开发", "claim": "参与推荐系统开发并完成特征体系、在线服务治理、容量评估、故障演练与效果复盘", "resume": {"projects": [{"name": "项目", "outcomes": ["参与推荐系统开发并完成特征体系、在线服务治理、容量评估、故障演练与效果复盘"]}]}}
+{"id": "h050", "expected": "weak", "profile": "负责数据管道维护", "claim": "负责数据管道维护并建立跨团队的数据质量运营、告警响应、根因分析与周报机制", "resume": {"projects": [{"name": "项目", "outcomes": ["负责数据管道维护并建立跨团队的数据质量运营、告警响应、根因分析与周报机制"]}]}}

@@ -102,6 +102,10 @@ class Settings(BaseSettings):
     app_port: int = 8010
     # 可选 API Token：非空时，写接口要求 X-API-Token；默认关闭，适配本地单机
     app_api_token: str = ""
+    # 生产环境可切换为真实 embedding；不配置时使用离线 hash baseline。
+    embedding_api_key: str = ""
+    embedding_model: str = "text-embedding-3-small"
+    embedding_base_url: str = ""
     # 会话空闲超时（秒）：超时后从内存移除并删除 exports/sessions/<id>
     session_ttl_seconds: int = 3600
 

@@ -2,6 +2,16 @@
 
 ## 2026-12-05
 
+### P2 retrieval and evaluation
+
+- Added `career_copilot/embeddings.py` (offline hash baseline + optional OpenAI-compatible embedder) and `career_copilot/vector_store.py` (in-memory/JSON vector store).
+- Extended `rank_project_profiles` with optional embedding scoring; production default remains BM25 + exact skill overlap because the hash baseline did not improve Recall@5.
+- Added 50 synthetic role-family retrieval cases (`eval/retrieval_cases.jsonl`) and `eval/run_retrieval_eval.py` with Recall@5/MRR/nDCG@5 and `--compare` ablation.
+- Added 50 synthetic evidence cases (`eval/hallucination_cases.jsonl`) and `eval/run_hallucination_eval.py`.
+- Added `eval/llm_judge.py` (4-dimension rubric + Spearman) and `eval/run_judge.py`; 30 synthetic calibration rows are explicitly marked `synthetic`.
+- Added nightly workflow for offline eval, retrieval ablation and evidence regression.
+- Full suite is now 286 passed; ruff clean. Limits: synthetic rather than human-labeled; hash embeddings underperform; LLM judge has no human calibration yet.
+
 ### P1 agent capability and observability
 
 - Added `career_copilot/tools.py`: 5 LangChain tools — `search_jobs`, `fetch_jd`, `retrieve_projects`, `audit_resume`, `generate_resume`.

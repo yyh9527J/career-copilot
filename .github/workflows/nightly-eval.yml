@@ -1,0 +1,38 @@
+name: nightly-eval
+
+on:
+  schedule:
+    - cron: "0 18 * * *"
+  workflow_dispatch:
+
+jobs:
+  offline-eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - name: Offline generation eval
+        run: python eval/run_eval.py --json
+      - name: Retrieval ablation
+        run: python eval/run_retrieval_eval.py --compare
+      - name: Evidence / hallucination regression
+        run: python eval/run_hallucination_eval.py
+
+  judge-calibration:
+    runs-on: ubuntu-latest
+    if: ${{ secrets.LLM_API_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - name: LLM judge calibration
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.LLM_API_KEY }}
+        run: python eval/run_judge.py --limit 30

@@ -49,3 +49,18 @@ python eval/run_eval.py --cases eval/style_cases.jsonl
 ## 当前样本
 
 `cases.jsonl` 包含 4 个合成样本，覆盖后端、Agent、前端、数据分析四类岗位；`style_cases.jsonl` 包含 2 个紧凑写法样本。它们只用于回归，不代表真实用户数据。
+
+## 检索、证据与 judge（P2）
+
+```bash
+python eval/run_retrieval_eval.py --compare
+python eval/run_hallucination_eval.py
+python eval/run_judge.py --limit 30   # 需要真实模型 key
+```
+
+- `retrieval_cases.jsonl`：50 条**合成**角色族用例，10 个项目/条，3 个相关；指标 Recall@5 / MRR / nDCG@5。默认 BM25+技能；`hybrid` 加离线哈希向量。当前哈希向量没有提升，故生产默认不启用。
+- `hallucination_cases.jsonl`：50 条**合成** claim（20 supported / 10 weak / 20 unsupported），验证证据账本的判定与混淆矩阵。
+- `judge_calibration.jsonl`：30 条**合成**评分，`labeler=synthetic`；只能验证解析和 Spearman 链路，不是人类一致性。
+- `llm_judge.py`：四维 rubric（相关性/事实性/具体性/可读性）+ 1–5 分 + JSON 解析。
+
+这些文件都不能对外宣称是“真实标注集”；真实简历/截图/OCR 仍只留在本地。

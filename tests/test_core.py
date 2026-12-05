@@ -922,13 +922,14 @@ def test_pdf_and_docx_bold_outcome_keywords(tmp_path):
     import pdfplumber
     with pdfplumber.open(tmp_path / "b.pdf") as pdf:
         chars = pdf.pages[0].chars
-    assert any("Bold" in str(char.get("fontname")) for char in chars)
+    fonts = sorted({str(char.get("fontname")) for char in chars})
+    assert any("Bold" in font for font in fonts), f"pdf fonts={fonts}"
 
     write_resume(tmp_path / "b.docx", "docx", resume, {"title": "后端"}, "张三")
     from docx import Document
     runs = [run for para in Document(tmp_path / "b.docx").paragraphs for run in para.runs]
     assert any(run.bold and ("降低" in run.text or "30%" in run.text)
-               for run in runs)
+               for run in runs), f"docx runs={[(r.text, r.bold) for r in runs]}"
 
 
 def test_config_numbers_are_not_achievements():

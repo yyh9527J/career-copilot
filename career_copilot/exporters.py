@@ -187,6 +187,8 @@ def write_resume(path: Path, fmt: str, resume: dict, jd: dict, name: str = "",
 def _find_cjk_bold_font() -> str | None:
     """查找系统中可用的中文粗体路径。"""
     candidates = [
+        "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+        "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
         "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
         "/usr/share/fonts/truetype/noto/NotoSansCJK-Bold.ttc",
         "C:/Windows/Fonts/msyhbd.ttc",
@@ -201,10 +203,11 @@ def _find_cjk_bold_font() -> str | None:
 def _find_cjk_font() -> str | None:
     """查找系统中可用的中文字体路径。"""
     candidates = [
+        "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+        "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
         "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
         "/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc",
         "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
-        "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
         "C:/Windows/Fonts/msyh.ttc",
         "C:/Windows/Fonts/simsun.ttc",
         "C:/Windows/Fonts/simhei.ttf",

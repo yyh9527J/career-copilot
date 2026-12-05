@@ -32,7 +32,8 @@ jobs:
           cache: pip
       - run: pip install -r requirements-dev.txt
       - name: LLM judge calibration
-        if: ${{ secrets.LLM_API_KEY != '' }}
+        if: env.LLM_API_KEY != ''
         env:
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           DEEPSEEK_API_KEY: ${{ secrets.LLM_API_KEY }}
         run: python eval/run_judge.py --limit 30

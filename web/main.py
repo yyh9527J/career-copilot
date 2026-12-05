@@ -427,28 +427,25 @@ def create_app(settings: Settings | None = None, llm=_UNSET) -> FastAPI:
                 )
         return await call_next(request)
 
+    def record_funnel(event: str, session_id: str = "") -> None:
+        """埋点失败不能影响主流程。"""
+        try:
+            app.state.funnel.record(event, session_id=session_id)
+        except Exception:  # noqa: BLE001 - 分析降级不能影响业务
+            pass
+
     @app.middleware("http")
     async def funnel_middleware(request: Request, call_next):
-        """只记录关键成功动作，不记录搜索词/简历内容，避免隐私扩散。"""
+        """下载在响应层记录；搜索/生成在业务成功点记录，避免把 error 当成功。"""
         response = await call_next(request)
-        if response.status_code >= 400:
-            return response
         path = request.url.path
-        events: list[str] = []
-        if request.method == "POST" and path == "/run":
-            events = ["search", "resume"]
-        elif request.method == "POST" and path == "/search":
-            events = ["search"]
-        elif request.method == "POST" and path in {"/resume", "/resume/stream"}:
-            events = ["resume"]
-        elif request.method == "GET" and path.startswith("/sessions/") and "/files/" in path:
-            events = ["download"]
-        session_id = path.split("/")[2] if path.startswith("/sessions/") else ""
-        for event in events:
-            try:
-                app.state.funnel.record(event, session_id=session_id)
-            except Exception:  # 埋点失败不能影响主流程
-                pass
+        if (
+            response.status_code < 400
+            and request.method == "GET"
+            and path.startswith("/sessions/")
+            and "/files/" in path
+        ):
+            record_funnel("download", path.split("/")[2])
         return response
 
     @app.get("/analytics/funnel")
@@ -593,6 +590,9 @@ def create_app(settings: Settings | None = None, llm=_UNSET) -> FastAPI:
                         for item in state.get("files", [])
                     ]
                 query = state.get("request", {}).get("query", "")
+                record_funnel("search", runtime.session_id)
+                if state.get("stage") == "resume_ready" or state.get("packages"):
+                    record_funnel("resume", runtime.session_id)
                 return RunResponse(
                     session_id=runtime.session_id,
                     query=query,
@@ -667,6 +667,7 @@ def create_app(settings: Settings | None = None, llm=_UNSET) -> FastAPI:
                     attribution=request.attribution,
                     project_urls=request.project_urls,
                 )
+                record_funnel("search", runtime.session_id)
                 return RunResponse(
                     session_id=runtime.session_id,
                     query=runtime.service.last_query,
@@ -790,6 +791,8 @@ def create_app(settings: Settings | None = None, llm=_UNSET) -> FastAPI:
                     profile_fields=request.profile_fields,
                     attribution=request.attribution,
                 )
+                if packages:
+                    record_funnel("resume", runtime.session_id)
                 return RunResponse(
                     session_id=runtime.session_id,
                     query=runtime.service.last_query,

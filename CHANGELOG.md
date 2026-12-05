@@ -7,7 +7,7 @@
 - Added local, privacy-preserving funnel analytics: `career_copilot/analytics.py`, SQLite `funnel_events`, `GET /analytics/funnel`; only event name/session id are stored, never search text or resume content.
 - Added a developer dogfooding run (`docs/p3-dogfooding.md`): zero-key demo, search → generate → PDF download → applied → funnel all recorded.
 - Added a launch blog draft (`docs/blog/grounded-resume.md`), a 3-minute demo script (`docs/video-script.md`) and measured resume bullets (`docs/resume-bullets.md`).
-- Full suite is now 288 passed; ruff clean.
+- Funnel events are now recorded only after successful business stages, not on HTTP 200 alone; failed `/search` no longer inflates conversion. Full suite is now 289 passed; ruff clean.
 - Limits: no real users or interviews yet; public deployment still requires Render/HF credentials.
 
 ### P2 retrieval and evaluation

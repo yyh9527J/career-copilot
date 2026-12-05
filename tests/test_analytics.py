@@ -33,3 +33,13 @@ def test_funnel_endpoint_is_local_and_private(tmp_path, settings):
     body = TestClient(app).get("/analytics/funnel").json()
     assert body["summary"]["events"]["search"] == 1
     assert "query" not in body["summary"]
+
+
+def test_failed_search_is_not_counted_as_success(settings):
+    app = create_app(settings, llm=None)
+    client = TestClient(app)
+    response = client.post("/search", json={})
+    assert response.json()["stage"] == "error"
+    summary = client.get("/analytics/funnel").json()["summary"]
+    assert summary["events"]["search"] == 0
+    assert summary["empty"] is True

@@ -22,6 +22,9 @@ venv/
 # 本地临时素材（真实简历截图 / OCR 原文，含个人信息，不提交）
 .tmp/
 
+# 真实岗位原始整理数据（第三方文本，只在本地用于测评）
+/eval/real_jd/jobs.local.json
+
 # 测试与工具缓存
 .pytest_cache/
 .ruff_cache/

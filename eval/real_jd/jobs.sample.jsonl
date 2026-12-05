@@ -1,0 +1,2 @@
+{"id":"sample-agent","company":"某 AI 公司","title":"AI 应用开发实习生","city":"北京","skills":["Python","FastAPI","LangGraph","RAG","Agent"],"responsibilities":["参与 AI Agent 应用开发","基于 LangGraph 编排工具调用与状态流转"],"requirements":["熟悉 Python 与 FastAPI","了解 RAG、Agent 与工具调用"]}
+{"id":"sample-backend","company":"某互联网公司","title":"后端开发实习生","city":"北京","skills":["Go","MySQL","Redis","Git"],"responsibilities":["开发和维护后端服务接口","使用 MySQL 与 Redis 优化查询"],"requirements":["熟悉 Go 或 Java","掌握 MySQL 与 Redis 基础"]}

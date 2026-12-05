@@ -1,0 +1,23 @@
+{
+  "name": "李同学",
+  "profile_text": "李同学，计算机科学与技术本科，2024.09-2028.06。求职方向：AI 应用开发 / 后端开发实习生，随时到岗。\n实习：某互联网公司后端开发实习生（2025.06-2026.01），使用 Go/Java 开发维护后端接口，MySQL 表结构与 SQL，Redis 缓存优化，参与排查与联调。\n项目：通用领域文档目录（LangGraph 图结构助手、工具注册表、PDF/Excel/Word 解析、BM25 检索、FastAPI/CLI 双入口）；job-market-agent（LangGraph 状态图、意图确认、搜索工具调用、多会话隔离、CSV/JSON/Markdown/Excel 导出）。\n技能：Python、Go、Java、MySQL、Redis、FastAPI、LangGraph、LangChain、pytest、Git、Docker、RAG、Agent。",
+  "projects": [
+    {
+      "name": "通用领域文档目录",
+      "one_liner": "基于 LangGraph 的多领域文档问答助手",
+      "tech_stack": ["Python", "LangGraph", "LangChain", "FastAPI", "BM25", "SQLite"],
+      "features": ["工具注册表", "多格式解析", "意图路由", "只读 SQL 守卫"],
+      "evidence": ["实现文档切片与检索", "FastAPI 与 CLI 双入口"],
+      "code_points": [{"summary": "LangGraph 节点编排与工具调用"}]
+    },
+    {
+      "name": "job-market-agent",
+      "one_liner": "带意图确认的求职搜索与岗位分析 Agent",
+      "tech_stack": ["Python", "LangGraph", "FastAPI", "Pydantic", "pytest"],
+      "features": ["意图确认", "搜索工具调用", "多会话隔离", "多格式导出", "领域分析"],
+      "evidence": ["7 个测试文件", "多会话 HTTP 服务", "CSV/JSON/Markdown/Excel 导出"],
+      "code_points": [{"summary": "状态图与工具循环"}]
+    }
+  ],
+  "prefs": {"degree": 2, "years": 0.7}
+}

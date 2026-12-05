@@ -1,0 +1,35 @@
+from fastapi.testclient import TestClient
+
+from career_copilot.analytics import FunnelStore
+from web.main import create_app
+
+
+def test_funnel_summary_and_conversion(tmp_path):
+    store = FunnelStore(tmp_path / "funnel.db")
+    assert store.summary()["empty"] is True
+
+    store.record("search", "s1")
+    store.record("search", "s2")
+    store.record("resume", "s1")
+    store.record("download", "s1")
+    store.record("applied", "s1")
+
+    summary = store.summary()
+    assert summary["events"] == {
+        "search": 2, "resume": 1, "download": 1, "applied": 1
+    }
+    assert summary["unique_sessions"] == 2
+    assert summary["conversion"] == {
+        "search_to_resume": 0.5,
+        "resume_to_download": 1.0,
+        "resume_to_applied": 1.0,
+    }
+    assert len(store.recent()) == 5
+
+
+def test_funnel_endpoint_is_local_and_private(tmp_path, settings):
+    app = create_app(settings, llm=None)
+    app.state.funnel.record("search", "session-1")
+    body = TestClient(app).get("/analytics/funnel").json()
+    assert body["summary"]["events"]["search"] == 1
+    assert "query" not in body["summary"]

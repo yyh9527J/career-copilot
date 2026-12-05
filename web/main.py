@@ -16,6 +16,7 @@ from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
+from career_copilot.analytics import FunnelStore
 from career_copilot.clarify import profile_fields_to_text
 from career_copilot.config import (
     ENV_WRITABLE_KEYS,
@@ -411,6 +412,7 @@ def create_app(settings: Settings | None = None, llm=_UNSET) -> FastAPI:
     app.state.settings = settings
     app.state.llm = llm
     app.state.sessions = SessionManager(settings, llm)
+    app.state.funnel = FunnelStore(settings.db_path)
 
     @app.middleware("http")
     async def api_token_guard(request: Request, call_next):
@@ -424,6 +426,38 @@ def create_app(settings: Settings | None = None, llm=_UNSET) -> FastAPI:
                     {"detail": "缺少或错误的 X-API-Token"}, status_code=401
                 )
         return await call_next(request)
+
+    @app.middleware("http")
+    async def funnel_middleware(request: Request, call_next):
+        """只记录关键成功动作，不记录搜索词/简历内容，避免隐私扩散。"""
+        response = await call_next(request)
+        if response.status_code >= 400:
+            return response
+        path = request.url.path
+        events: list[str] = []
+        if request.method == "POST" and path == "/run":
+            events = ["search", "resume"]
+        elif request.method == "POST" and path == "/search":
+            events = ["search"]
+        elif request.method == "POST" and path in {"/resume", "/resume/stream"}:
+            events = ["resume"]
+        elif request.method == "GET" and path.startswith("/sessions/") and "/files/" in path:
+            events = ["download"]
+        session_id = path.split("/")[2] if path.startswith("/sessions/") else ""
+        for event in events:
+            try:
+                app.state.funnel.record(event, session_id=session_id)
+            except Exception:  # 埋点失败不能影响主流程
+                pass
+        return response
+
+    @app.get("/analytics/funnel")
+    def funnel(days: int = 30):
+        """本机使用漏斗：搜索→生成→下载→投递；不上传任何内容。"""
+        return {
+            "summary": app.state.funnel.summary(days),
+            "recent": app.state.funnel.recent(20),
+        }
 
     @app.get("/", include_in_schema=False)
     def index():
@@ -687,6 +721,11 @@ def create_app(settings: Settings | None = None, llm=_UNSET) -> FastAPI:
                 note=payload.note,
                 candidate_id=payload.candidate_id,
             )
+            if payload.status == "applied":
+                try:
+                    app.state.funnel.record("applied")
+                except Exception:  # 埋点失败不影响反馈
+                    pass
         return {
             "external_id": payload.external_id,
             "status": payload.status,

@@ -55,7 +55,7 @@ python -m uvicorn web.main:app --host 127.0.0.1 --port 8010
 | 模型说「精通 Java」就写进去 | 技能、数字、强表述逐条对回用户素材；缺证据标为待核对 |
 | 所有岗位共用一份简历 | 按岗位选 8 类版式，技术岗另有真实公司 Logo 与品牌色标题条 |
 | 搜索只调一个网页 API | 多查询扩展 + 正规站点定向 + 去重 + 来源分级 + 站内搜索兜底 |
-| 只有一段 prompt，没有回归 | 286 离线测试；4+2 个 golden cases；18 个真实 JD 的离线/在线基准 |
+| 只有一段 prompt，没有回归 | 288 离线测试；4+2 个 golden cases；18 个真实 JD 的离线/在线基准 |
 | Demo 需要先配 Key | `DEMO_MODE=1` 固定数据跑通完整流程，无 Key、无外网 |
 
 ---
@@ -181,7 +181,7 @@ career_copilot/
 └── prompts.py           集中管理的提示词
 
 web/                     FastAPI + 单页前端
-tests/                   286 离线测试
+tests/                   288 离线测试
 eval/                    离线评测、真实 JD 基准、写法样本
 ```
 
@@ -201,6 +201,7 @@ eval/                    离线评测、真实 JD 基准、写法样本
 | `POST` | `/resume` | 为选中岗位生成简历 |
 | `POST` | `/resume/stream` | SSE 版生成：start / done / error |
 | `GET` | `/metrics` | 运行成功率、p50/p95、token/成本、节点耗时 |
+| `GET` | `/analytics/funnel` | 本机漏斗：搜索 → 生成 → 下载 → 投递 |
 | `GET/POST` | `/jobs/feedback` | 查询 / 标记投递状态 |
 | `POST` | `/jd/import` | 粘贴 JD 正文，结构化并保存 |
 | `GET` | `/jd/imported` | 查看已导入 JD |

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-05
+
+### Evaluation / retrieval
+
+- Added an offline golden-case evaluation harness in `eval/`: pass rate, quality score, JD keyword coverage, metric count, bullet budget and project recall@3/MRR.
+- Added 4 synthetic cases covering backend, Agent, frontend and data-analysis roles; baseline 4/4 pass, recall@3 100%, MRR 0.875.
+- Upgraded project retrieval from BM25-only to a hybrid of normalized BM25 (0.65) and exact JD-skill overlap (0.35), with an offline regression test.
+- Added `tests/test_evaluation.py`; full suite is 235 passed.
+
 ## 2026-12-04
 
 ### Search recall

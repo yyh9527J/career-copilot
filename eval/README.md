@@ -1,0 +1,35 @@
+# 离线评测（golden cases）
+
+目标：把“简历好不好”从主观感觉变成可重复的数字，方便改 prompt、检索或清洗逻辑后做回归。
+
+## 指标
+
+- **通过率**：所有显式检查（关键词、禁词、量化数、JD 覆盖、条目预算、项目召回）都通过才算通过。
+- **quality score**：复用 `career_copilot.resume_quality.audit_resume` 的 0–100 分。
+- **JD keyword coverage**：JD 技能在简历文本中的命中比例。
+- **recall@3 / MRR**：从多个项目画像中召回人工标注的相关项目；用于验证 BM25 检索没有把最相关项目排掉。
+
+## 运行
+
+```bash
+python eval/run_eval.py
+python eval/run_eval.py --json
+```
+
+新增真实样本时，把一条 JSON 写进 `eval/cases.jsonl`，至少包含：
+
+```json
+{"id": "case-id", "jd": {"title": "...", "skills": ["..."]},
+ "resume": {"summary": "...", "skills": ["..."], "experience": [], "projects": []},
+ "expected": {"required_keywords": ["..."], "min_metric_count": 1,
+              "min_keyword_coverage": 0.6, "max_bullets": 12},
+ "projects": [{"name": "...", "features": ["..."]}],
+ "relevant_projects": ["..."],
+ "expected.min_recall_at_k": 1.0}
+```
+
+这是**离线、确定性**评测，不调用 LLM；它适合做回归门禁。要评估真实生成质量，先用 `/resume` 生成结果，把 `resume` 字段替换成真实 JSON，再运行同一套指标。
+
+## 当前样本
+
+`cases.jsonl` 包含 4 个合成样本，覆盖后端、Agent、前端、数据分析四类岗位；目的是给出可执行基线，不代表真实用户数据。

@@ -1,4 +1,10 @@
-"""轻量中文检索：用 jieba + BM25 从长素材中挑与 JD 最相关的项目。"""
+"""轻量中文检索：BM25 + 结构化技能命中，从长素材中挑与 JD 最相关的项目。
+
+纯 BM25 的短板是：JD 里明确写了 FastAPI，某个项目也明确写了 FastAPI，
+但措辞不同就可能被长文本里的高频词挤下去。这里做一层混合打分：
+BM25 负责语义/词面相关，技能精确命中负责把“JD 点名技术栈”的项目提上来。
+不依赖 embedding 服务，离线可测；后续可把 embedding 分数作为第三路召回。
+"""
 
 from __future__ import annotations
 
@@ -37,9 +43,30 @@ def _profile_text(profile: dict) -> str:
     return "\n".join(parts)
 
 
+def _normalize(scores: list[float]) -> list[float]:
+    if not scores:
+        return []
+    low, high = min(scores), max(scores)
+    if high <= low:
+        return [1.0 if score > 0 else 0.0 for score in scores]
+    return [(score - low) / (high - low) for score in scores]
+
+
+def _skill_overlap(profile: dict, jd_skills: list[str]) -> float:
+    """只看技术栈/名称/特征里的精确技能命中，避免长文本稀释。"""
+    if not jd_skills:
+        return 0.0
+    haystack = _profile_text(profile).lower()
+    hits = sum(1 for skill in jd_skills if skill.lower() in haystack)
+    return hits / len(jd_skills)
+
+
 def rank_project_profiles(projects: list[dict], jd: dict | None = None,
                           top_k: int = 5) -> list[dict]:
-    """按 JD 相关度返回项目；依赖缺失或没有 JD 时保持原顺序。"""
+    """按 JD 相关度返回项目；依赖缺失或没有 JD 时保持原顺序。
+
+    混合分 = 0.65 * 归一化 BM25 + 0.35 * JD 技能精确命中率。
+    """
     projects = list(projects or [])
     if not projects or BM25Okapi is None:
         return projects
@@ -55,10 +82,16 @@ def rank_project_profiles(projects: list[dict], jd: dict | None = None,
         return projects
     documents = [tokenize(_profile_text(profile)) or ["空"] for profile in projects]
     try:
-        scores = BM25Okapi(documents).get_scores(query_tokens)
+        raw_scores = list(BM25Okapi(documents).get_scores(query_tokens))
     except Exception:  # noqa: BLE001
         return projects
-    ranked = sorted(zip(scores, projects), key=lambda pair: pair[0], reverse=True)
+    bm25_scores = _normalize([float(score) for score in raw_scores])
+    jd_skills = [str(item).strip() for item in jd.get("skills") or [] if str(item).strip()]
+    combined = [
+        bm25_score * 0.65 + _skill_overlap(profile, jd_skills) * 0.35
+        for bm25_score, profile in zip(bm25_scores, projects)
+    ]
+    ranked = sorted(zip(combined, projects), key=lambda pair: pair[0], reverse=True)
     return [profile for _score, profile in ranked[:max(1, top_k)]]
 
 

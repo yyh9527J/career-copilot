@@ -11,8 +11,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from career_copilot.clarify import profile_fields_to_text
@@ -27,6 +27,7 @@ from career_copilot.config import (
 )
 from career_copilot.graph import build_graph, run_pipeline
 from career_copilot.intent import confirm_keywords, parse_user_request, prepare_keywords
+from career_copilot.jd_import import import_jd
 from career_copilot.llm import build_llm
 from career_copilot.project import analyze_project, fetch_project
 from career_copilot.service import CareerService
@@ -194,6 +195,18 @@ class ResumeRequest(BaseModel):
     mode: str = Field(default="targeted")     # targeted：定向简历 / base：岗位族底稿
     indexes: list[int] = Field(default_factory=list)   # 岗位卡片序号（从 1 开始）
     urls: list[str] = Field(default_factory=list)
+    # 手动导入的 JD id；与 indexes/urls 可同时使用
+    jd_ids: list[int] = Field(default_factory=list)
+    # 适配门禁：不建议投的岗位默认拒绝生成；用户明确确认后可强制覆盖
+    force: bool = Field(default=False)
+
+
+class JdImportRequest(BaseModel):
+    """手动导入 JD：粘贴招聘软件中的岗位正文。"""
+
+    text: str = Field(..., min_length=20, max_length=12000)
+    title: str = Field(default="", max_length=80)
+    company: str = Field(default="", max_length=80)
 
 
 class PrepareRequest(BaseModel):
@@ -394,7 +407,21 @@ def create_app(settings: Settings | None = None, llm=_UNSET) -> FastAPI:
             llm = None
     app = FastAPI(title="Career Copilot", version="1.0.0")
     app.state.settings = settings
+    app.state.llm = llm
     app.state.sessions = SessionManager(settings, llm)
+
+    @app.middleware("http")
+    async def api_token_guard(request: Request, call_next):
+        """可选写接口鉴权；默认不设 token，保持本地单机零配置。"""
+        token = (app.state.settings.app_api_token or "").strip()
+        mutating = request.method in {"POST", "PUT", "PATCH", "DELETE"}
+        if token and mutating and request.url.path not in {"/health"}:
+            supplied = request.headers.get("x-api-token", "")
+            if supplied != token:
+                return JSONResponse(
+                    {"detail": "缺少或错误的 X-API-Token"}, status_code=401
+                )
+        return await call_next(request)
 
     @app.get("/", include_in_schema=False)
     def index():
@@ -410,6 +437,33 @@ def create_app(settings: Settings | None = None, llm=_UNSET) -> FastAPI:
             "session_ttl_seconds": app.state.sessions.ttl_seconds,
             "active_sessions": app.state.sessions.count(),
         }
+
+    @app.post("/jd/import")
+    def import_job_description(payload: JdImportRequest):
+        """粘贴 JD 正文，结构化并持久化；随后可直接用于匹配/生成。"""
+        try:
+            parsed = import_jd(
+                payload.text, payload.title, payload.company,
+                llm=app.state.llm, settings=app.state.settings,
+            )
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        repository = SearchRepository(app.state.settings.db_path)
+        jd_id = repository.save_imported_jd(parsed)
+        parsed["id"] = jd_id
+        return parsed
+
+    @app.get("/jd/imported")
+    def list_imported_job_descriptions(limit: int = 50):
+        repository = SearchRepository(app.state.settings.db_path)
+        return {"items": repository.list_imported_jds(max(1, min(limit, 200)))}
+
+    @app.delete("/jd/imported/{jd_id}")
+    def delete_imported_job_description(jd_id: int):
+        repository = SearchRepository(app.state.settings.db_path)
+        if not repository.delete_imported_jd(jd_id):
+            raise HTTPException(404, "JD 不存在")
+        return {"id": jd_id, "deleted": True}
 
     @app.post("/keywords", response_model=KeywordsResponse)
     def prepare_keywords_endpoint(payload: KeywordsRequest):
@@ -641,12 +695,24 @@ def create_app(settings: Settings | None = None, llm=_UNSET) -> FastAPI:
     def resume_endpoint(request: ResumeRequest):
         """生成阶段：只对选中岗位生成定向简历，或用多个岗位的共性生成通用底稿。"""
         runtime = app.state.sessions.get(request.session_id)
+        if runtime is None and request.jd_ids:
+            # 手动导入 JD 不要求先搜索，允许为它新建一个会话
+            runtime = app.state.sessions.get_or_create(request.session_id)
         if runtime is None:
             raise HTTPException(404, "会话不存在或已过期，请重新搜索岗位")
         started = time.perf_counter()
         with runtime.lock:
             try:
                 profile_text = _profile_text(request.profile, request.profile_fields)
+                imported_jds = []
+                if request.jd_ids:
+                    repository = SearchRepository(app.state.settings.db_path)
+                    for jd_id in request.jd_ids:
+                        imported = repository.get_imported_jd(jd_id)
+                        if imported:
+                            imported_jds.append(imported)
+                    if len(imported_jds) != len(set(request.jd_ids)):
+                        raise HTTPException(400, "部分导入 JD 不存在")
                 packages = runtime.service.generate_resumes(
                     profile_text,
                     indexes=request.indexes,
@@ -661,6 +727,8 @@ def create_app(settings: Settings | None = None, llm=_UNSET) -> FastAPI:
                     project_urls=request.project_urls,
                     extra_notes=request.extra_notes,
                     zero_experience=request.zero_experience,
+                    force=request.force,
+                    imported_jds=imported_jds,
                 )
                 runtime.service.export_all()
                 questions = runtime.service.prepare_questions(

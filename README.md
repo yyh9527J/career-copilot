@@ -67,7 +67,9 @@ Career Copilot 的目标是把这些环节做成一个**可运行的本地工作
 - 缺失技能只进入「投递前建议」，不写进正文；
 - 生成后做字段、数字、代码引用清洗；
 - 允许 AI 补写实现细节时，明确标记为待用户核对；
-- 生成后质量闸门：JD 技能覆盖、量化指标、空泛职责、重复条目、一页可读性。
+- 生成后质量闸门：JD 技能覆盖、量化指标、空泛职责、重复条目、一页可读性；
+- 证据台账：把每条经历/项目 claim 对回用户原始素材，数字缺少出处、出现“主导/独立/大幅提升”等强表述时标记为「待核对」，并展示在质量面板；
+- 适配门禁：匹配分或技能覆盖过低时，岗位卡片直接给「不建议投」，默认不生成；用户确认后才允许强制生成，避免产出“写得很漂亮但明显不匹配”的简历。
 
 ### 6. 8 类岗位样式系统
 
@@ -108,6 +110,14 @@ Career Copilot 的目标是把这些环节做成一个**可运行的本地工作
 - 写法规则从 12 份真实简历样本中校准（只保留聚合结论，原始截图不入库）：`eval/real_resumes/`；
 - 项目检索从纯 BM25 升级为 **BM25 + JD 技能精确命中** 的混合排序，减少“技术栈明明匹配但被长文本挤掉”的情况；
 - 这是离线、确定性评测，不调用 LLM，适合做 prompt / 检索 / 清洗改动的回归门禁。真实生成样本可按 `eval/README.md` 替换 `resume` 字段。
+
+### 10. JD 导入与可部署性
+
+- 招聘平台没有公开岗位 API，支持把手上的 JD 正文直接粘贴导入，结构化后写入 SQLite，避免只依赖网页搜索召回；
+- `POST /jd/import` 接收公司、岗位名和正文，自动抽取职责、要求、技能；`GET /jd/imported` 查看，`DELETE /jd/imported/{id}` 删除；
+- 可选 `APP_API_TOKEN`：非空时写接口要求 `X-API-Token`，默认留空以保持本地零配置；
+- 提供 `Dockerfile`、`.dockerignore` 与 [`docs/deployment.md`](docs/deployment.md)，数据、上传和导出统一挂载到 `/data`；
+- 仍是单用户数据模型，没有账号体系；公网部署需在外层加登录代理，详见部署文档。
 
 ---
 
@@ -174,7 +184,7 @@ python -m pytest -q
 python -m ruff check career_copilot web tests cli.py
 ```
 
-当前测试结果：**239 passed**。
+当前测试结果：**258 passed**。
 
 ---
 
@@ -220,6 +230,11 @@ career_copilot/
 ├── trusted_sites.py     来源白名单、分级、链接校验
 ├── storage.py           SQLite 去重、投递状态、候选人隔离
 ├── jd.py                JD 抓取与结构化
+├── jd_import.py         手动粘贴 JD 的导入与兜底解析
+├── match_score.py       技能/城市/薪资/学历匹配与结论
+├── fit_gate.py          生成前适配门禁（不建议投则默认拒绝）
+├── evidence.py          claim 级证据台账（待核对项）
+├── live_benchmark.py    真实模型生成结果汇总
 ├── project.py           项目地址抓取与客观画像
 ├── template.py          简历模板解析
 ├── resume.py            简历生成、清洗、长度与亮点控制
@@ -255,6 +270,9 @@ tests/                   离线测试
 | `POST` | `/resume` | 为选中岗位生成简历 |
 | `GET` | `/jobs/feedback` | 当前候选人的投递记录 |
 | `POST` | `/jobs/feedback` | 标记已投递 / 不感兴趣 / 已准备 |
+| `POST` | `/jd/import` | 粘贴 JD 正文，结构化并保存 |
+| `GET` | `/jd/imported` | 查看已导入 JD |
+| `DELETE` | `/jd/imported/{id}` | 删除已导入 JD |
 | `POST` | `/templates` | 上传并解析简历模板 |
 | `GET` | `/company-logos/{file}` | 本地企业 Logo 资产 |
 | `GET` | `/sessions/{id}/files/{name}` | 下载会话产物 |
@@ -265,6 +283,18 @@ tests/                   离线测试
 curl -X POST http://127.0.0.1:8010/search \
   -H "Content-Type: application/json" \
   -d '{"description":"北京 后端开发 实习","keywords":"北京 后端开发 实习","search_limit":10}'
+```
+
+没有搜索结果时，也可以直接粘贴 JD 生成：
+
+```bash
+curl -X POST http://127.0.0.1:8010/jd/import \
+  -H "Content-Type: application/json" \
+  -d '{"title":"AI 应用开发实习生","company":"某公司","text":"岗位职责：...任职要求：..."}'
+
+curl -X POST http://127.0.0.1:8010/resume \
+  -H "Content-Type: application/json" \
+  -d '{"session_id":"任意新 uuid","profile":"你的真实背景","jd_ids":[1],"mode":"targeted"}'
 ```
 
 ---

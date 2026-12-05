@@ -1,0 +1,12 @@
+.git
+.venv
+__pycache__
+*.pyc
+.env
+.env.*
+data
+exports
+uploads
+.tmp
+tests
+eval/real_jd/jobs.local.json

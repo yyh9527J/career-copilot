@@ -1,5 +1,6 @@
 """SQLite 持久化：通用网页结果去重、更新和搜索运行记录。"""
 
+import json
 import sqlite3
 from pathlib import Path
 
@@ -20,6 +21,18 @@ CREATE TABLE IF NOT EXISTS search_runs (
     source TEXT, query TEXT, category TEXT, result_limit INTEGER, freshness TEXT,
     started_at TEXT, finished_at TEXT, inserted INTEGER, updated INTEGER,
     status TEXT, error TEXT
+);
+CREATE TABLE IF NOT EXISTS imported_jds (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    company TEXT DEFAULT '',
+    title TEXT NOT NULL,
+    city TEXT DEFAULT '',
+    salary TEXT DEFAULT '',
+    skills_json TEXT DEFAULT '[]',
+    responsibilities_json TEXT DEFAULT '[]',
+    requirements_json TEXT DEFAULT '[]',
+    raw_text TEXT DEFAULT '',
+    created_at TEXT
 );
 CREATE TABLE IF NOT EXISTS job_feedback (
     external_id TEXT NOT NULL,
@@ -349,3 +362,70 @@ class SearchRepository:
                 (external_id, str(candidate_id or "default")),
             )
         return cursor.rowcount > 0
+
+    def save_imported_jd(self, jd: dict) -> int:
+        """保存用户粘贴/上传的 JD，返回 id。"""
+        title = str(jd.get("title") or "").strip()
+        if not title:
+            raise ValueError("JD 标题不能为空")
+        with self.connect() as conn:
+            cursor = conn.execute(
+                """
+                INSERT INTO imported_jds (
+                    company, title, city, salary, skills_json,
+                    responsibilities_json, requirements_json, raw_text, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    str(jd.get("company") or ""), title, str(jd.get("city") or ""),
+                    str(jd.get("salary") or ""),
+                    json.dumps(jd.get("skills") or [], ensure_ascii=False),
+                    json.dumps(jd.get("responsibilities") or [], ensure_ascii=False),
+                    json.dumps(jd.get("requirements") or [], ensure_ascii=False),
+                    str(jd.get("raw_text") or ""),
+                    now_text(),
+                ),
+            )
+            return int(cursor.lastrowid)
+
+    def list_imported_jds(self, limit: int = 50) -> list[dict]:
+        with self.connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM imported_jds ORDER BY id DESC LIMIT ?", (limit,)
+            ).fetchall()
+        return [self._imported_row(row) for row in rows]
+
+    def get_imported_jd(self, jd_id: int) -> dict | None:
+        with self.connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM imported_jds WHERE id = ?", (jd_id,)
+            ).fetchone()
+        return self._imported_row(row) if row else None
+
+    def delete_imported_jd(self, jd_id: int) -> bool:
+        with self.connect() as conn:
+            cursor = conn.execute("DELETE FROM imported_jds WHERE id = ?", (jd_id,))
+        return cursor.rowcount > 0
+
+    @staticmethod
+    def _imported_row(row: sqlite3.Row) -> dict:
+        def load(value, default):
+            try:
+                return json.loads(value or "")
+            except (TypeError, ValueError):
+                return default
+
+        return {
+            "id": row["id"],
+            "company": row["company"] or "",
+            "title": row["title"] or "",
+            "city": row["city"] or "",
+            "salary": row["salary"] or "",
+            "skills": load(row["skills_json"], []),
+            "responsibilities": load(row["responsibilities_json"], []),
+            "requirements": load(row["requirements_json"], []),
+            "raw_text": row["raw_text"] or "",
+            "created_at": row["created_at"] or "",
+            "source": "imported",
+            "url": "",
+        }

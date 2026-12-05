@@ -12,6 +12,7 @@ from career_copilot.analysis import CITY_NAMES
 from career_copilot.clarify import build_questions, profile_fields_to_text
 from career_copilot.config import Settings
 from career_copilot.exporters import write_report, write_resume
+from career_copilot.fit_gate import assess_fit, gate_allows
 from career_copilot.highlights import highlights_to_text, mine_highlights
 from career_copilot.jd import (
     clean_job_title,
@@ -392,6 +393,7 @@ class CareerService:
                 jd = jd_fallback(text)
                 jd["url"] = url
             match = match_map.get(url, {})
+            fit = match.get("fit") or assess_fit(match, jd)
             link_kind = job_link_kind(url)
             fallback_url = _site_search_fallback(url, self.last_query)
             raw_title = clean_job_title(str(row.get("title") or ""))
@@ -462,6 +464,12 @@ class CareerService:
                 "hard_blocked": bool(match.get("hard_blocked")),
                 "matched_skills": list(match.get("matched_skills") or []),
                 "missing_skills": list(match.get("missing_skills") or []),
+                "fit_status": str(fit.get("status") or ""),
+                "fit_label": str(fit.get("label") or ""),
+                "fit_summary": str(fit.get("summary") or ""),
+                "fit_requirements": list(fit.get("requirements") or []),
+                "fit_actions": list(fit.get("actions") or []),
+                "fit_can_generate": bool(fit.get("can_generate", True)),
             })
         return cards
 
@@ -666,6 +674,7 @@ class CareerService:
         info["url"] = str(jd.get("url") or "")
         info["job_title"] = str(jd.get("title") or "")
         info["job_company"] = str(jd.get("company") or "")
+        info["fit"] = assess_fit(info, jd)
         return info
 
     def _merge_match(self, match: dict) -> None:
@@ -901,21 +910,25 @@ class CareerService:
                          project_urls: list[str] | None = None,
                          template_id: str = "",
                          extra_notes: str = "",
-                         zero_experience: dict | None = None) -> list[dict]:
+                         zero_experience: dict | None = None,
+                         force: bool = False,
+                         imported_jds: list[dict] | None = None) -> list[dict]:
         """只对用户选中的岗位生成简历。
 
         mode=targeted：每个选中岗位生成一份定向简历（通常 1 个）；
         mode=base：用选中 3-5 个岗位的加权共性，生成一份岗位族主简历底稿。
+        imported_jds：用户手动粘贴的 JD，可直接参与生成，不要求先搜索。
         """
-        if not self.last_results:
-            raise ValueError("请先搜索岗位，再选择岗位生成简历")
+        extra_jds = [dict(jd) for jd in (imported_jds or []) if jd.get("title")]
+        if not self.last_results and not extra_jds:
+            raise ValueError("请先搜索岗位，或先导入一份 JD")
         rows = self._select_rows(indexes, urls)
-        if not rows:
+        if not rows and not extra_jds:
             raise ValueError("请先选择要生成简历的岗位")
         if mode not in {"targeted", "base"}:
             raise ValueError(f"不支持的生成方式：{mode}")
         if mode == "base":
-            if len(rows) < 2:
+            if len(rows) + len(extra_jds) < 2:
                 raise ValueError("通用底稿至少选择 2 个岗位（建议 3-5 个）")
             rows = rows[:5]
         if project_urls and list(project_urls) != self._project_urls:
@@ -946,6 +959,11 @@ class CareerService:
         knowledge, rule_library = self._load_knowledge()
 
         jds = [self._full_jd(row) for row in rows]
+        for jd in extra_jds:
+            jd.setdefault("source", "imported")
+            if not jd.get("url"):
+                jd["url"] = f"imported:{jd.get('id') or len(jds) + 1}"
+            jds.append(jd)
         self.last_jds = jds
         for jd in jds:
             self._merge_match(self._score_jd(jd, self.last_profile))
@@ -971,6 +989,15 @@ class CareerService:
             targets.append((family, match, "base"))
         else:
             targets = [(jd, self._match_for_url(jd), "targeted") for jd in jds]
+
+        blocked = []
+        for target_jd, target_match, _kind in targets:
+            gate = target_match.get("fit") or assess_fit(target_match, target_jd)
+            allowed, reason = gate_allows(gate, force=force)
+            if not allowed:
+                blocked.append(reason)
+        if blocked:
+            raise ValueError(blocked[0])
 
         self.last_resumes = []
         for index, (jd, match, kind) in enumerate(targets):
@@ -1024,15 +1051,17 @@ class CareerService:
 
     def export_all(self) -> dict[str, str]:
         """导出全部产物，返回 格式->相对文件名。"""
-        if not self.last_results:
+        if not self.last_results and not self.last_resumes:
             raise ValueError("没有可导出的搜索结果")
 
         result: dict[str, str] = {}
-        for fmt, filename in (("csv", "results.csv"), ("json", "results.json"),
-                              ("md", "report.md"), ("xlsx", "analysis.xlsx")):
-            write_report(self._output_path(filename), fmt, self.last_results,
-                         self.last_query, self.last_category)
-            result[f"report_{fmt}"] = filename
+        # 手动导入 JD 时没有搜索结果，只导出简历产物
+        if self.last_results:
+            for fmt, filename in (("csv", "results.csv"), ("json", "results.json"),
+                                  ("md", "report.md"), ("xlsx", "analysis.xlsx")):
+                write_report(self._output_path(filename), fmt, self.last_results,
+                             self.last_query, self.last_category)
+                result[f"report_{fmt}"] = filename
 
         if self.last_resumes:
             primary = self.last_resumes[self.last_target_index or 0]

@@ -99,6 +99,8 @@ class Settings(BaseSettings):
     agent_recursion_limit: int = 25
     app_host: str = "127.0.0.1"
     app_port: int = 8010
+    # 可选 API Token：非空时，写接口要求 X-API-Token；默认关闭，适配本地单机
+    app_api_token: str = ""
     # 会话空闲超时（秒）：超时后从内存移除并删除 exports/sessions/<id>
     session_ttl_seconds: int = 3600
 

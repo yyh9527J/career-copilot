@@ -2,6 +2,15 @@
 
 ## 2026-12-05
 
+### Fit gate / evidence / productionization
+
+- Added `career_copilot/fit_gate.py`: per-job fit verdict and a generation gate. Low match/coverage jobs are marked 「不建议投」 and refused unless the user explicitly forces generation.
+- Added `career_copilot/evidence.py`: claim-level evidence ledger against the user's profile/project material; flags unsupported numbers and overclaiming phrases, shown as 「待核对」 in the quality panel.
+- Added `career_copilot/live_benchmark.py` and `eval/run_live_benchmark.py` to summarize real-model outputs; documented the 18-job benchmark and its limits.
+- Added manual JD import: `career_copilot/jd_import.py`, `imported_jds` SQLite table, `/jd/import`, `/jd/imported`, `DELETE /jd/imported/{id}`.
+- Added optional `APP_API_TOKEN` write-API guard, `Dockerfile`, `.dockerignore` and `docs/deployment.md`.
+- Test suite is now 258 passed; ruff clean.
+
 ### Real-resume style calibration
 
 - Added `career_copilot/resume_style.py` and wired a 0–100 writing-style score into the quality report.

@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 
+from career_copilot.evidence import build_evidence_ledger
 from career_copilot.resume_style import audit_style
 
 VAGUE_PATTERNS = (
@@ -29,7 +30,9 @@ def _normalize(text: str) -> str:
     return re.sub(r"[\s，。；、,.;:：()（）\-]+", "", str(text or "")).lower()
 
 
-def audit_resume(resume: dict, jd: dict | None = None) -> dict:
+def audit_resume(resume: dict, jd: dict | None = None,
+                 profile_text: str = "", project_profiles: list[dict] | None = None,
+                 extra_text: str = "") -> dict:
     """返回可展示的质量报告；不修改简历正文。"""
     jd = jd or {}
     sections = _sections(resume)
@@ -108,6 +111,14 @@ def audit_resume(resume: dict, jd: dict | None = None) -> dict:
     style = audit_style(resume)
     warnings.extend(style["warnings"][:2])
 
+    # 7. 逐条证据：bullet 能否在用户素材里找到依据
+    evidence = build_evidence_ledger(
+        resume, profile_text=profile_text, projects=project_profiles,
+        extra_text=extra_text,
+    ) if profile_text or project_profiles else None
+    if evidence:
+        warnings.extend(evidence["warnings"][:2])
+
     score = 100
     score -= min(30, max(0, round((0.6 - coverage) * 50))) if jd_skills else 0
     score -= 12 if not metric_count else 0
@@ -116,12 +127,15 @@ def audit_resume(resume: dict, jd: dict | None = None) -> dict:
     score -= 10 if not sections else 0
     score -= 8 if total_bullets > 16 else 0
     score -= round((100 - style["style_score"]) * 0.15)
+    if evidence:
+        score -= round((100 - evidence["score"]) * 0.1)
     score = max(0, min(100, score))
 
     return {
         "score": score,
         "style_score": style["style_score"],
         "style": style,
+        "evidence": evidence,
         "keyword_coverage": coverage,
         "matched_skills": matched,
         "missing_skills": missing,

@@ -71,6 +71,12 @@
     .badge.verdict-ok { background: #e0e7ff; color: #3730a3; }
     .badge.verdict-cautious { background: #fef3c7; color: #92400e; }
     .badge.verdict-avoid { background: #fee2e2; color: #991b1b; }
+    .badge.fit-good { background: #dcfce7; color: #166534; }
+    .badge.fit-possible { background: #e0e7ff; color: #3730a3; }
+    .badge.fit-stretch { background: #fef3c7; color: #92400e; }
+    .badge.fit-blocked { background: #fee2e2; color: #991b1b; }
+    .fit-box { margin: 8px 0; padding: 8px 10px; border: 1px solid #e5e7eb; border-radius: 8px; background: #fafafa; font-size: 12px; color: #475569; }
+    .fit-box ul { margin: 4px 0 0; padding-left: 18px; }
     .job-select { display: flex; align-items: center; gap: 7px; margin-top: 10px; font-size: 12px; color: var(--muted); }
     .job-select input { width: auto; margin: 0; }
     .job-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
@@ -929,7 +935,7 @@
     }
   }
 
-  async function runGeneration(mode, indexes, attributionData, extraNotes, zeroData) {
+  async function runGeneration(mode, indexes, attributionData, extraNotes, zeroData, force = false) {
     const list = (indexes || []).filter(n => Number.isInteger(n));
     if (!sessionId || !list.length) { showError('请先搜索并选择岗位。'); return; }
     const button = $('run');
@@ -952,7 +958,8 @@
           template_path: templatePath,
           template_id: templateId,
           mode: mode,
-          indexes: list
+          indexes: list,
+          force: !!force
         })
       });
       const data = await response.json();
@@ -1144,6 +1151,17 @@
       const verdict = card.match_verdict
         ? `<span class="badge verdict-${escapeHtml(card.match_verdict)}">${escapeHtml(card.match_verdict_label || '')}</span>` : '';
       const hardBadge = card.hard_blocked ? '<span class="badge verdict-avoid">硬条件未满足</span>' : '';
+      const fitBadge = card.fit_status
+        ? `<span class="badge fit-${escapeHtml(card.fit_status)}">${escapeHtml(card.fit_label || '')}</span>` : '';
+      const fitChecks = (card.fit_requirements || []).map(item =>
+        `<li>${item.met ? '✓' : '✗'} ${escapeHtml(item.label)}：${escapeHtml(item.detail || '')}</li>`).join('');
+      const fitActions = (card.fit_actions || []).map(item => `<li>${escapeHtml(item)}</li>`).join('');
+      const fitHtml = card.fit_status
+        ? `<div class="fit-box"><b>适配门禁：${escapeHtml(card.fit_summary || card.fit_label || '')}</b>
+             <ul>${fitChecks}</ul>
+             ${fitActions ? `<div style="margin-top:5px"><b>下一步</b><ul>${fitActions}</ul></div>` : ''}
+             ${card.fit_can_generate === false ? '<div class="hint" style="margin-top:5px">默认不生成简历；如仍要投递，点击生成后确认强制覆盖。</div>' : ''}
+           </div>` : '';
       const dims = card.match_dimensions || {};
       const dimText = Object.keys(dims).length
         ? `<div class="hint">技术 ${dims.tech ?? '-'} ｜ 城市 ${dims.city ?? '-'} ｜ 薪资 ${dims.salary ?? '-'} ｜ 经验学历 ${dims.experience ?? '-'}</div>` : '';
@@ -1167,9 +1185,10 @@
           <span class="badge ${badgeCls}">${escapeHtml(card.site_label || badgeText)} · ${badgeText}</span>
           ${card.is_demo ? '<span class="badge demo">离线演示数据</span>' : ''}
           ${seenBadge}${fbBadge}
-          ${verdict}${hardBadge}${matchScore}
+          ${verdict}${fitBadge}${hardBadge}${matchScore}
         </div>
         <div class="job-meta">${meta}</div>
+        ${fitHtml}
         ${linkHtml}
         ${card.skills?.length ? `<div class="job-section"><b>技能要求</b><div class="chips">${chips(card.skills)}</div></div>` : ''}
         ${card.responsibilities?.length ? `<div class="job-section"><b>岗位职责</b>${bullets(card.responsibilities)}</div>` : ''}
@@ -1186,7 +1205,15 @@
           <button class="secondary fb-btn" data-fb="skipped" type="button">不感兴趣</button>
           <button class="secondary fb-btn" data-fb="" type="button">撤销标记</button>
         </div>`;
-      div.querySelector('.gen-one').addEventListener('click', () => generateResumes('targeted', [card.index]));
+      div.querySelector('.gen-one').addEventListener('click', () => {
+        if (card.fit_can_generate === false) {
+          const ok = window.confirm('适配门禁判断这个岗位不建议投。仍要生成一份定向简历吗？');
+          if (!ok) return;
+          runGeneration('targeted', [card.index], attribution, lastExtraNotes, lastZeroExperience, true);
+          return;
+        }
+        generateResumes('targeted', [card.index]);
+      });
       div.querySelectorAll('.fb-btn').forEach(btn => {
         btn.addEventListener('click', () => setJobFeedback(div, card, btn.dataset.fb || ''));
       });
@@ -1519,9 +1546,16 @@
     if (resume.quality) {
       const q = resume.quality;
       const qualityWarnings = (q.warnings || []).map(item => `<li>${h(item)}</li>`).join('');
-      parts.push(`<div class="r-quality"><strong>质量检查：${Number(q.score) || 0}/100${q.style_score !== undefined ? ` ｜ 写法 ${Number(q.style_score) || 0}/100` : ''}</strong>
+      const evidence = q.evidence;
+      const evidenceScore = evidence && evidence.score !== undefined
+        ? ` ｜ 证据 ${Number(evidence.score) || 0}/100` : '';
+      const badClaims = evidence ? (evidence.claims || []).filter(c => c.status === 'unsupported').slice(0, 3) : [];
+      const evidenceList = badClaims.length
+        ? `<ul>${badClaims.map(c => `<li>待核对：${h(c.text)}</li>`).join('')}</ul>` : '';
+      parts.push(`<div class="r-quality"><strong>质量检查：${Number(q.score) || 0}/100${q.style_score !== undefined ? ` ｜ 写法 ${Number(q.style_score) || 0}/100` : ''}${evidenceScore}</strong>
         <span>JD 技能覆盖 ${Math.round((Number(q.keyword_coverage) || 0) * 100)}% ｜ 量化指标 ${Number(q.metric_count) || 0} 处</span>
-        ${qualityWarnings ? `<ul>${qualityWarnings}</ul>` : '<p>未发现明显结构问题，投递前仍请核对事实。</p>'}</div>`);
+        ${qualityWarnings ? `<ul>${qualityWarnings}</ul>` : '<p>未发现明显结构问题，投递前仍请核对事实。</p>'}
+        ${evidenceList}</div>`);
     }
     if (resume.suggestions?.length) {
       const lis = resume.suggestions.map(s => `<li>${h(s)}</li>`).join('');

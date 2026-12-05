@@ -1445,7 +1445,10 @@ def generate_resume(profile_text: str, jd: dict, match: dict, llm=None,
         "elapsed_ms": elapsed_ms,
         **_extract_usage(response),
     }
-    result["quality"] = audit_resume(result, jd)
+    result["quality"] = audit_resume(
+        result, jd, profile_text=profile_text,
+        project_profiles=project_profiles, extra_text=extra_notes,
+    )
     return result
 
 

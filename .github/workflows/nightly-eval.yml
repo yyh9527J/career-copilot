@@ -24,7 +24,6 @@ jobs:
 
   judge-calibration:
     runs-on: ubuntu-latest
-    if: ${{ secrets.LLM_API_KEY != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -33,6 +32,7 @@ jobs:
           cache: pip
       - run: pip install -r requirements-dev.txt
       - name: LLM judge calibration
+        if: ${{ secrets.LLM_API_KEY != '' }}
         env:
           DEEPSEEK_API_KEY: ${{ secrets.LLM_API_KEY }}
         run: python eval/run_judge.py --limit 30

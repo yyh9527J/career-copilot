@@ -17,6 +17,25 @@ def test_health(settings):
     assert response.json()["status"] == "ok"
 
 
+def test_resume_stream_emits_start_and_done(settings):
+    settings.demo_mode = True
+    client = TestClient(create_app(settings, llm=None))
+    run = client.post("/run", json={"description": "AI 应用开发实习", "profile": ""})
+    session_id = run.json()["session_id"]
+    response = client.post("/resume/stream", json={
+        "session_id": session_id,
+        "indexes": [0],
+        "profile": "",
+        "mode": "targeted",
+    })
+    assert response.status_code == 200
+    assert "text/event-stream" in response.headers["content-type"]
+    body = response.text
+    assert "event: start" in body
+    assert "event: done" in body
+    assert "resume_ready" in body
+
+
 def test_run_and_download(settings, monkeypatch, profile_text):
     import career_copilot.jd as jd_module
 

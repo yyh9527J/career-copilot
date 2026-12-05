@@ -2,6 +2,16 @@
 
 ## 2026-12-05
 
+### P1 agent capability and observability
+
+- Added `career_copilot/tools.py`: 5 LangChain tools — `search_jobs`, `fetch_jd`, `retrieve_projects`, `audit_resume`, `generate_resume`.
+- Added `career_copilot/structured.py`: Pydantic JD/match schemas, `with_structured_output` and one retry on validation failure; `parse_jd` falls back to the existing JSON/rules path.
+- Added conditional graph node `check_fit` with a `blocked` terminal branch, plus optional `checkpointer` / `interrupt_before` support for pause/resume before generation.
+- Added `career_copilot/observability.py`: SQLite `trace_runs` / `trace_spans`, success rate, p50/p95, token/cost aggregation, and `GET /metrics`.
+- Added `POST /resume/stream` (SSE start/done/error).
+- Added `docs/agent.md`; full suite is now 274 passed, ruff clean.
+- Limits: SSE is not token-level; checkpointing is in-memory unless a saver is supplied; pipeline-level fit gate is opt-in.
+
 ### P0 public readiness
 
 - Added `DEMO_MODE=1`: zero-key, fully fictional demo data (`career_copilot/demo_data.py`) that runs search → prepare → generate → PDF download without any LLM or search provider.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 import threading
@@ -12,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from career_copilot.clarify import profile_fields_to_text
@@ -29,6 +30,7 @@ from career_copilot.graph import build_graph, run_pipeline
 from career_copilot.intent import confirm_keywords, parse_user_request, prepare_keywords
 from career_copilot.jd_import import import_jd
 from career_copilot.llm import build_llm
+from career_copilot.observability import TraceStore
 from career_copilot.project import analyze_project, fetch_project
 from career_copilot.service import CareerService
 from career_copilot.storage import SearchRepository
@@ -439,6 +441,15 @@ def create_app(settings: Settings | None = None, llm=_UNSET) -> FastAPI:
             "active_sessions": app.state.sessions.count(),
         }
 
+    @app.get("/metrics")
+    def metrics():
+        """运行指标：成功率、p50/p95、token/成本、按节点耗时。"""
+        try:
+            return TraceStore(app.state.settings.db_path).metrics()
+        except Exception as exc:
+            return {"runs": 0, "spans": 0, "success_rate": 0,
+                    "p50_ms": 0, "p95_ms": 0, "error": str(exc)}
+
     @app.post("/jd/import")
     def import_job_description(payload: JdImportRequest):
         """粘贴 JD 正文，结构化并持久化；随后可直接用于匹配/生成。"""
@@ -769,6 +780,22 @@ def create_app(settings: Settings | None = None, llm=_UNSET) -> FastAPI:
                     warnings=runtime.service.last_warnings,
                     error=str(exc),
                 )
+
+    @app.post("/resume/stream")
+    def resume_stream(request: ResumeRequest):
+        """SSE 版生成接口：先发 start，再发 done/error，便于前端显示进度。"""
+        def events():
+            yield "event: start\ndata: " + json.dumps(
+                {"session_id": request.session_id}, ensure_ascii=False
+            ) + "\n\n"
+            result = resume_endpoint(request)
+            payload = result.model_dump()
+            event = "error" if payload.get("stage") == "error" else "done"
+            yield f"event: {event}\ndata: " + json.dumps(
+                payload, ensure_ascii=False, default=str
+            ) + "\n\n"
+
+        return StreamingResponse(events(), media_type="text/event-stream")
 
     @app.post("/upload-template")
     async def upload_template(file: UploadFile = File(...)):

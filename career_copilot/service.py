@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+import time
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -36,6 +38,7 @@ from career_copilot.match_score import (
     score_match,
     years_from_periods,
 )
+from career_copilot.observability import TraceStore
 from career_copilot.project import analyze_project, fetch_project, project_profile_to_text
 from career_copilot.query_expansion import expand_job_queries
 from career_copilot.ranking import rank_results
@@ -126,6 +129,10 @@ class CareerService:
         self.settings = settings
         self.llm = llm
         self.repository = repository or SearchRepository(settings.db_path)
+        try:
+            self.trace = TraceStore(settings.db_path)
+        except Exception:
+            self.trace = None
         self.output_dir = output_dir
         self.last_results: list[dict] = []
         self.last_jds: list[dict] = []
@@ -162,6 +169,16 @@ class CareerService:
 
     def _output_path(self, filename: str) -> Path:
         return self.settings.output_path(str(Path(self.output_dir) / filename))
+
+    @contextmanager
+    def _span(self, name: str):
+        """记录一个可选 span；trace 不可用时零开销跳过。"""
+        run_id = getattr(self, "_trace_run_id", "")
+        if not run_id or self.trace is None:
+            yield {}
+            return
+        with self.trace.span(run_id, name) as meta:
+            yield meta
 
     def _apply_profile_identity(self, profile_fields: dict | None) -> None:
         """把结构化档案里的姓名与联系方式落到当前会话，供简历头部与导出使用。"""
@@ -487,17 +504,25 @@ class CareerService:
 
     def analyze_projects(self, urls: list[str] | None = None) -> list[dict]:
         """解读用户给出的项目地址，生成客观项目画像。单个失败不影响其他项目。"""
-        profiles: list[dict] = []
-        errors: list[str] = []
-        for value in urls or []:
-            value = str(value).strip()
-            if not value:
-                continue
+        values = [str(value).strip() for value in (urls or []) if str(value).strip()]
+
+        def analyze_one(value: str) -> tuple[str, dict | None, str]:
             try:
                 snapshot = fetch_project(value, self.settings)
-                profiles.append(analyze_project(snapshot, self.llm, self.settings))
+                return value, analyze_project(snapshot, self.llm, self.settings), ""
             except Exception as exc:  # noqa: BLE001 - 单项目失败不中断整体
-                errors.append(f"{value}：{exc}")
+                return value, None, f"{value}：{exc}"
+
+        if len(values) > 1:
+            from concurrent.futures import ThreadPoolExecutor
+
+            with ThreadPoolExecutor(max_workers=min(4, len(values))) as pool:
+                analyzed = list(pool.map(analyze_one, values))
+        else:
+            analyzed = [analyze_one(value) for value in values]
+
+        profiles = [profile for _value, profile, _error in analyzed if profile is not None]
+        errors = [error for _value, _profile, error in analyzed if error]
         self.last_projects = profiles
         self.last_project_errors = errors
         self.last_warnings = [f"项目解析失败：{error}" for error in errors]
@@ -966,7 +991,42 @@ class CareerService:
         )
         return self.last_results
 
-    def generate_resumes(self, profile_text: str, indexes: list[int] | None = None,
+    def generate_resumes(self, *args, **kwargs) -> list[dict]:
+        """带 trace 的简历生成入口；真实逻辑在同文件的 impl 方法。"""
+        run_id = ""
+        started = time.perf_counter()
+        if self.trace is not None:
+            try:
+                run_id = self.trace.start_run("generate_resumes", f"mode={kwargs.get('mode', 'targeted')}")
+                self._trace_run_id = run_id
+            except Exception:
+                run_id = ""
+        try:
+            result = self._generate_resumes_impl(*args, **kwargs)
+            if run_id and self.trace is not None:
+                tokens_in = sum(
+                    int((item.get("resume") or {}).get("prompt_tokens") or 0)
+                    for item in result
+                )
+                tokens_out = sum(
+                    int((item.get("resume") or {}).get("completion_tokens") or 0)
+                    for item in result
+                )
+                self.trace.finish_run(
+                    run_id, status="ok",
+                    output_summary=f"{len(result)} resumes in {(time.perf_counter() - started):.3f}s",
+                    tokens_in=tokens_in, tokens_out=tokens_out,
+                )
+            return result
+        except Exception as exc:
+            if run_id and self.trace is not None:
+                try:
+                    self.trace.finish_run(run_id, status="error", error=str(exc))
+                except Exception:
+                    pass
+            raise
+
+    def _generate_resumes_impl(self, profile_text: str, indexes: list[int] | None = None,
                          urls: list[str] | None = None, mode: str = "targeted",
                          profile_fields: dict | None = None,
                          answers: dict | None = None, template_path: str = "",
@@ -985,7 +1045,8 @@ class CareerService:
         imported_jds：用户手动粘贴的 JD，可直接参与生成，不要求先搜索。
         """
         if self.settings.demo_mode:
-            return self._demo_build(profile_text, len(imported_jds or []) or None)
+            with self._span("demo_generate"):
+                return self._demo_build(profile_text, len(imported_jds or []) or None)
         extra_jds = [dict(jd) for jd in (imported_jds or []) if jd.get("title")]
         if not self.last_results and not extra_jds:
             raise ValueError("请先搜索岗位，或先导入一份 JD")
@@ -1068,18 +1129,19 @@ class CareerService:
 
         self.last_resumes = []
         for index, (jd, match, kind) in enumerate(targets):
-            resume = generate_resume(
-                profile_text, jd, match, self.llm,
-                project_profiles=self.last_projects,
-                template_context=template.get("context", ""),
-                answers=self.last_answers,
-                highlights=self.last_confirmed_highlights,
-                knowledge=knowledge,
-                profile_fields=profile_fields,
-                attribution=self.last_attribution,
-                extra_notes=extra_notes,
-                zero_experience=zero_experience,
-            )
+            with self._span("generate_resume"):
+                resume = generate_resume(
+                    profile_text, jd, match, self.llm,
+                    project_profiles=self.last_projects,
+                    template_context=template.get("context", ""),
+                    answers=self.last_answers,
+                    highlights=self.last_confirmed_highlights,
+                    knowledge=knowledge,
+                    profile_fields=profile_fields,
+                    attribution=self.last_attribution,
+                    extra_notes=extra_notes,
+                    zero_experience=zero_experience,
+                )
             self.last_warnings.extend(
                 f"简历「{jd.get('title') or '目标岗位'}」：{warning}"
                 for warning in resume.get("warnings", [])

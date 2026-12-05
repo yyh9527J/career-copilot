@@ -46,6 +46,9 @@ class State(TypedDict, total=False):
     stage: str
     error: str
     warnings: list[str]
+    enforce_fit: bool
+    force: bool
+    fit_blocked: bool
     messages: Annotated[list, "append"]
 
 
@@ -54,7 +57,7 @@ def create_session() -> dict:
 
 
 def build_graph(settings: Settings | None = None, service: CareerService | None = None,
-                llm=_UNSET):
+                llm=_UNSET, checkpointer=None, interrupt_before=None):
     """构造并编译流水线图；显式传 llm=None 可强制使用离线规则路径。"""
     settings = settings or load_settings()
     service = service or CareerService(settings)
@@ -86,6 +89,31 @@ def build_graph(settings: Settings | None = None, service: CareerService | None 
     def parse_jds(state: State) -> dict:
         jds = service.analyze_jds()
         return {"jds": jds, "stage": "jd_parsed"}
+
+    def check_fit(state: State) -> dict:
+        """可选适配门禁：全部岗位都 blocked 时提前结束，不浪费生成额度。"""
+        if not state.get("enforce_fit") or state.get("force"):
+            return {"fit_blocked": False, "stage": "fit_checked"}
+        matches = service.last_matches or []
+        if not matches:
+            return {"fit_blocked": False, "stage": "fit_checked"}
+        gates = [item.get("fit") or {} for item in matches]
+        if gates and all(not gate.get("can_generate", True) for gate in gates):
+            labels = [gate.get("label", "") for gate in gates]
+            return {
+                "fit_blocked": True,
+                "stage": "fit_blocked",
+                "error": f"当前岗位均不建议投（{', '.join(labels)}），请换关键词或放宽条件。",
+            }
+        return {"fit_blocked": False, "stage": "fit_checked"}
+
+    def blocked(state: State) -> dict:
+        return {
+            "stage": "blocked",
+            "packages": [],
+            "files": [],
+            "warnings": list(dict.fromkeys(service.last_warnings + [state.get("error", "")])),
+        }
 
     def match_and_write(state: State) -> dict:
         service.last_answers = state.get("answers") or {}
@@ -138,6 +166,8 @@ def build_graph(settings: Settings | None = None, service: CareerService | None 
     graph.add_node("read_template", read_template)
     graph.add_node("search", search)
     graph.add_node("parse_jds", parse_jds)
+    graph.add_node("check_fit", check_fit)
+    graph.add_node("blocked", blocked)
     graph.add_node("match_and_write", match_and_write)
     graph.add_node("export_files", export_files)
     graph.add_edge(START, "understand")
@@ -145,10 +175,19 @@ def build_graph(settings: Settings | None = None, service: CareerService | None 
     graph.add_edge("read_projects", "read_template")
     graph.add_edge("read_template", "search")
     graph.add_edge("search", "parse_jds")
-    graph.add_edge("parse_jds", "match_and_write")
+    graph.add_edge("parse_jds", "check_fit")
+    graph.add_conditional_edges(
+        "check_fit",
+        lambda state: "blocked" if state.get("fit_blocked") else "match_and_write",
+        {"blocked": "blocked", "match_and_write": "match_and_write"},
+    )
+    graph.add_edge("blocked", END)
     graph.add_edge("match_and_write", "export_files")
     graph.add_edge("export_files", END)
-    return graph.compile()
+    return graph.compile(
+        checkpointer=checkpointer,
+        interrupt_before=list(interrupt_before or []),
+    )
 
 
 def _try_build_llm(settings: Settings):
@@ -167,7 +206,9 @@ def run_pipeline(graph, user_input: str, profile_text: str,
                  profile_fields: dict | None = None,
                  confirmed_highlights: list[dict] | None = None,
                  attribution: dict | None = None,
-                 template_id: str = "") -> dict:
+                 template_id: str = "",
+                 enforce_fit: bool = False,
+                 force: bool = False) -> dict:
     """运行一次完整流水线，返回最终状态。
 
     confirmed_request 非空时代表用户已确认关键词，会被 understand 节点直接采用。
@@ -189,6 +230,8 @@ def run_pipeline(graph, user_input: str, profile_text: str,
             "confirmed_request": confirmed_request or {},
             "confirmed_highlights": confirmed_highlights or [],
             "attribution": attribution or {},
+            "enforce_fit": enforce_fit,
+            "force": force,
             "messages": [],
         },
         config={"recursion_limit": recursion_limit},

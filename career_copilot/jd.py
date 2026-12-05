@@ -163,6 +163,14 @@ def parse_jd(text: str, llm=None, settings: Settings | None = None) -> dict:
     content = text[:settings.max_analyze_chars]
     if llm is not None:
         try:
+            from career_copilot.structured import parse_structured_jd
+
+            structured = parse_structured_jd(content, llm)
+            if structured:
+                return normalize_jd(structured, content)
+        except Exception:  # noqa: BLE001 - 结构化失败后继续走原解析
+            pass
+        try:
             from langchain_core.messages import HumanMessage
 
             response = llm.invoke([HumanMessage(content=JD_PROMPT.format(content=content))])

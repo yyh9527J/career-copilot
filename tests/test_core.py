@@ -21,7 +21,9 @@ from career_copilot.matcher import match_profile, rank_matches
 from career_copilot.query_expansion import expand_job_queries
 from career_copilot.resume import (
     EMPTY_RESUME,
+    _drop_first_person,
     _is_low_value_detail,
+    _shorten_text,
     generate_resume,
     resume_plain_text,
 )
@@ -1150,3 +1152,12 @@ def test_write_resume_rejects_unknown_format(tmp_path):
 
     with pytest.raises(ValueError):
         write_resume(tmp_path / "x.rtf", "rtf", EMPTY_RESUME, {})
+
+
+def test_resume_text_is_bullet_capped_and_first_person_removed():
+    """输出层兜底：bullet 不超过 100 字，正文不出现“我/本人”。"""
+    assert _drop_first_person("我负责接口联调") == "负责接口联调"
+    assert _drop_first_person("本人独立完成") == "个人独立完成"
+    assert len(_shorten_text("很长的描述" * 40, 100)) <= 100
+    assert not any(word in _drop_first_person("我负责完成本人工作")
+                   for word in ("我", "本人"))

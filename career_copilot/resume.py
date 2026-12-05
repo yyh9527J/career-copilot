@@ -348,15 +348,27 @@ def _is_low_value_detail(text: str) -> bool:
     )
 
 
+def _drop_first_person(text: str) -> str:
+    """简历默认省略主语；去掉开头“我”和正文中的“本人”。"""
+    value = str(text or "").strip()
+    value = value.replace("本人", "个人")
+    value = re.sub(r"^\s*我(?:也|还|在|主要)?", "", value)
+    return value.strip()
+
+
 def _strip_low_value_resume(resume: dict) -> dict:
     for section in ("experience", "projects"):
         for item in resume.get(section) or []:
             for key in ("responsibilities", "outcomes", "bullets"):
                 if item.get(key):
                     item[key] = [
-                        text for text in item[key]
+                        _shorten_text(_drop_first_person(text), 100)
+                        for text in item[key]
                         if not _is_low_value_detail(text)
                     ]
+    for key in ("summary", "self_evaluation"):
+        if resume.get(key):
+            resume[key] = _drop_first_person(resume[key])
     return resume
 
 
@@ -365,7 +377,7 @@ def _shorten_text(text: str, limit: int = 120) -> str:
     value = str(text or "").strip()
     if len(value) <= limit:
         return value
-    candidate = value[:limit]
+    candidate = value[: max(1, limit - 1)]
     cut = max(candidate.rfind(char) for char in "，。；、")
     if cut >= limit // 2:
         candidate = candidate[:cut]
@@ -470,7 +482,7 @@ def _clean_resume(data: dict, source_text: str = "") -> dict:
             for key in keys:
                 if key == "bullets":
                     cleaned[key] = [
-                        _shorten_text(_strip_code_refs(text), 120)
+                        _shorten_text(_strip_code_refs(text), 100)
                         for text in string_list(item.get(key), check_numbers=True)
                     ]
                     cleaned[key] = _dedupe_bullets(cleaned[key])
@@ -478,7 +490,7 @@ def _clean_resume(data: dict, source_text: str = "") -> dict:
                     limit = (4 if section == "experience" else 4) \
                         if key == "responsibilities" else 2
                     cleaned[key] = _dedupe_bullets([
-                        _shorten_text(_strip_code_refs(text), 120)
+                        _shorten_text(_strip_code_refs(text), 100)
                         for text in string_list(item.get(key), check_numbers=True)
                     ])[:limit]
                 elif key == "background":
@@ -849,7 +861,7 @@ def _clean_project_detail(data: dict, project: dict, source: str) -> dict | None
             value = [value]
         if not isinstance(value, list):
             return []
-        cleaned = [_shorten_text(item, 120)
+        cleaned = [_shorten_text(item, 100)
                    for item in (text(raw) for raw in value) if item]
         return _dedupe_bullets(cleaned)[:limit]
 
@@ -996,7 +1008,7 @@ def _clean_experience_detail(data: dict, source: str) -> dict | None:
             value = [value]
         if not isinstance(value, list):
             return []
-        cleaned = [_shorten_text(item, 120)
+        cleaned = [_shorten_text(item, 100)
                    for item in (text(raw) for raw in value) if item]
         return _dedupe_bullets(cleaned)[:limit]
 

@@ -2,6 +2,15 @@
 
 ## 2026-12-05
 
+### P0 public readiness
+
+- Added `DEMO_MODE=1`: zero-key, fully fictional demo data (`career_copilot/demo_data.py`) that runs search → prepare → generate → PDF download without any LLM or search provider.
+- `/health` now reports `demo_mode`; `/run` and `/search` accept an empty profile only in demo mode.
+- Added MIT `LICENSE`, GitHub Actions CI for Python 3.11/3.12 (ruff + pytest), `render.yaml`, and deployment steps for Render / Hugging Face Spaces.
+- Rewrote README for a public audience: first-screen demo, honest metrics table, architecture, API, security boundaries and known limitations.
+- Added `docs/assets/` screenshots + animated demo, `docs/evaluation.md`, and anonymized real-JD/live benchmark reports under `docs/`.
+- Full suite is now 259 passed; ruff clean.
+
 ### Fit gate / evidence / productionization
 
 - Added `career_copilot/fit_gate.py`: per-job fit verdict and a generation gate. Low match/coverage jobs are marked 「不建议投」 and refused unless the user explicitly forces generation.

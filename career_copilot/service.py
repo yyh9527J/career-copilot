@@ -11,6 +11,14 @@ from pathlib import Path
 from career_copilot.analysis import CITY_NAMES
 from career_copilot.clarify import build_questions, profile_fields_to_text
 from career_copilot.config import Settings
+from career_copilot.demo_data import (
+    DEMO_CONTACT,
+    DEMO_NAME,
+    DEMO_PROFILE,
+    build_demo_resume,
+    demo_jds,
+    demo_search_rows,
+)
 from career_copilot.exporters import write_report, write_resume
 from career_copilot.fit_gate import assess_fit, gate_allows
 from career_copilot.highlights import highlights_to_text, mine_highlights
@@ -264,7 +272,11 @@ class CareerService:
                 "demo",
             )
         if provider == "demo":
-            results = demo_results(query, category, limit)
+            results = (
+                demo_search_rows(query, category, min(limit, 3))
+                if self.settings.demo_mode
+                else demo_results(query, category, limit)
+            )
             mode = "demo（离线演示，链接指向招聘站站内搜索页）"
         else:
             search_functions = {
@@ -581,6 +593,9 @@ class CareerService:
         与已描述过的经历不再重复追问。
         """
         self.last_answers = answers or {}
+        if self.settings.demo_mode:
+            self.last_questions = []
+            return self.last_questions
         template = self.last_template or {}
         self.last_questions = build_questions(
             profile_text=profile_text,
@@ -601,6 +616,9 @@ class CareerService:
         if not self.last_results:
             raise ValueError("请先执行搜索")
         count = min(top_n or self.settings.top_jobs_for_resume, len(self.last_results))
+        if self.settings.demo_mode:
+            self.last_jds = demo_jds(count)
+            return self.last_jds
         jds = []
         for row in self.last_results[:count]:
             try:
@@ -677,6 +695,46 @@ class CareerService:
         info["fit"] = assess_fit(info, jd)
         return info
 
+    def _demo_packages(self, jds: list[dict], profile_fields: dict | None = None) -> list[dict]:
+        """演示模式：固定虚构简历，完全跳过模型调用。"""
+        fields = profile_fields or {}
+        self.last_name = DEMO_NAME
+        self.last_contact = dict(DEMO_CONTACT)
+        self.last_intent = self._profile_intent(fields) or {
+            "intended_role": "AI 应用开发实习生",
+            "intended_city": "上海",
+            "availability": "每周 4 天，可实习 6 个月",
+        }
+        self.last_matches = [self._score_jd(jd, self.last_match_profile) for jd in jds]
+        self.last_resumes = []
+        for index, jd in enumerate(jds):
+            resume = build_demo_resume(jd)
+            self.last_resumes.append({
+                "index": index,
+                "jd": jd,
+                "match": self.last_matches[index],
+                "resume": resume,
+                "name": DEMO_NAME,
+                "contact": dict(DEMO_CONTACT),
+                "layout": dict(resume.get("layout") or {}),
+                "intent": dict(self.last_intent),
+                "kind": "demo",
+            })
+        self.last_target_index = 0
+        self.last_generation_kind = "demo"
+        return self.last_resumes
+
+    def _demo_build(self, profile_text: str, top_n: int | None = None) -> list[dict]:
+        if not self.last_results:
+            self.search({"query": "AI 应用开发 实习", "category": "jobs", "limit": 3})
+        self.last_profile = self.last_match_profile = self._enrich_profile(
+            (profile_text or "").strip() or DEMO_PROFILE
+        )
+        self.last_prefs = self._match_prefs({})
+        count = min(top_n or self.settings.top_jobs_for_resume, len(self.last_results))
+        self.last_jds = demo_jds(count)
+        return self._demo_packages(self.last_jds)
+
     def _merge_match(self, match: dict) -> None:
         url = str(match.get("url") or "")
         self.last_matches = [
@@ -698,6 +756,11 @@ class CareerService:
 
     def _full_jd(self, row: dict) -> dict:
         """用户选定岗位后抓正文做完整解析，并按 URL 缓存避免重复消耗。"""
+        if self.settings.demo_mode:
+            for jd in demo_jds(3):
+                if jd.get("title") == row.get("title"):
+                    return jd
+            return demo_jds(1)[0]
         url = str(row.get("url") or "")
         cached = self._jd_cache.get(url)
         if cached is not None:
@@ -786,6 +849,8 @@ class CareerService:
         保留为「一键完整链路」的兼容入口；新的 Web 流程先 search_only，
         用户选定岗位后再调用 generate_resumes，避免无条件生成多份简历。
         """
+        if self.settings.demo_mode:
+            return self._demo_build(profile_text, top_n)
         profile_text = (profile_text or "").strip()
         if not profile_text:
             raise ValueError("用户背景不能为空")
@@ -919,6 +984,8 @@ class CareerService:
         mode=base：用选中 3-5 个岗位的加权共性，生成一份岗位族主简历底稿。
         imported_jds：用户手动粘贴的 JD，可直接参与生成，不要求先搜索。
         """
+        if self.settings.demo_mode:
+            return self._demo_build(profile_text, len(imported_jds or []) or None)
         extra_jds = [dict(jd) for jd in (imported_jds or []) if jd.get("title")]
         if not self.last_results and not extra_jds:
             raise ValueError("请先搜索岗位，或先导入一份 JD")

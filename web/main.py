@@ -432,7 +432,8 @@ def create_app(settings: Settings | None = None, llm=_UNSET) -> FastAPI:
         status = key_status(app.state.settings)
         return {
             "status": "ok", "version": "1.0.0",
-            "model": status["model"],
+            "model": "demo" if app.state.settings.demo_mode else status["model"],
+            "demo_mode": bool(app.state.settings.demo_mode),
             "search_source": status["search_provider"],
             "session_ttl_seconds": app.state.sessions.ttl_seconds,
             "active_sessions": app.state.sessions.count(),
@@ -497,7 +498,8 @@ def create_app(settings: Settings | None = None, llm=_UNSET) -> FastAPI:
         with runtime.lock:
             try:
                 # 自由文本与结构化字段至少要有一个
-                if not request.profile.strip() and not request.profile_fields:
+                if (not app.state.settings.demo_mode
+                        and not request.profile.strip() and not request.profile_fields):
                     return RunResponse(
                         session_id=runtime.session_id, query="", mode="",
                         stage="error", jobs=[], matches=[], resumes=[],
@@ -586,7 +588,7 @@ def create_app(settings: Settings | None = None, llm=_UNSET) -> FastAPI:
         with runtime.lock:
             try:
                 profile_text = _profile_text(request.profile, request.profile_fields)
-                if not profile_text:
+                if not profile_text and not app.state.settings.demo_mode:
                     return RunResponse(
                         session_id=runtime.session_id, query="", mode="",
                         stage="error", jobs=[], matches=[], resumes=[], files=[],

@@ -56,6 +56,7 @@ class Settings(BaseSettings):
     search_workspace_root: str = ""
     search_db_path: str = "data/results.db"
     search_source: str = "auto"  # 旧配置；SEARCH_PROVIDER 非空时优先
+    demo_mode: bool = False     # 零 Key 公开演示：固定数据、不访问模型和真实搜索
     search_provider: str = ""   # auto / bocha / tavily / serper / demo
     search_timeout: int = 20
     bocha_api_key: str = ""
@@ -106,6 +107,8 @@ class Settings(BaseSettings):
 
     @property
     def active_search_provider(self) -> str:
+        if self.demo_mode:
+            return "demo"
         return (self.search_provider or self.search_source or "auto").strip().lower()
 
     def llm_connection(self, provider: str | None = None) -> dict:

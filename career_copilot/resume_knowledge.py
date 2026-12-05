@@ -48,19 +48,10 @@ _CACHE: dict[str, tuple[tuple, dict]] = {}
 
 
 def _ocr_image(path: Path) -> tuple[str, list[str]]:
-    """图片范例 OCR：依赖缺失时返回提示而不是抛错，保证主流程可用。"""
-    try:
-        import pytesseract  # type: ignore[import-not-found]
-        from PIL import Image  # type: ignore[import-not-found]
-    except ImportError:
-        return "", [f"范例图片 {path.name} 需要可选依赖 pytesseract + Pillow，已跳过"]
-    try:
-        text = pytesseract.image_to_string(Image.open(path), lang="chi_sim+eng")
-    except Exception as exc:  # noqa: BLE001
-        return "", [f"范例图片 {path.name} OCR 识别失败：{exc}"]
-    if not text.strip():
-        return "", [f"范例图片 {path.name} 未识别到文字"]
-    return text, []
+    """图片范例 OCR：优先 RapidOCR，缺失时返回可读提示。"""
+    from career_copilot.ocr import ocr_image
+
+    return ocr_image(path)
 
 
 def _example_files(base: Path) -> list[Path]:

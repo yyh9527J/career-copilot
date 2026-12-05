@@ -12,6 +12,9 @@
 
 ### Candidate materials / context
 
+- Added DOCX template filling via `docxtpl`: templates containing `{{ name }}` / `{% for e in experience %}` placeholders preserve their original design.
+- Added RapidOCR fallback for image templates and image examples.
+- Added jieba + BM25 project retrieval: long project lists are ranked against the JD before entering the prompt.
 - Raised project source sampling: 40 files, 3000 chars/file, 20 code points.
 - Raised resume context budgets: profile 20000 chars, projects 12000 chars, extra notes 6000 chars.
 - Added a generated-resume quality audit: JD skill coverage, quantified outcomes, vague verbs, duplicate items, structure and one-page density.

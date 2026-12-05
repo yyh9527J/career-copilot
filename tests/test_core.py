@@ -28,6 +28,7 @@ from career_copilot.resume import (
 from career_copilot.resume_quality import audit_resume
 from career_copilot.service import job_link_kind
 from career_copilot.style_profiles import select_style_profile, style_to_text
+from career_copilot.template_fill import fill_docx_template
 from career_copilot.trusted_sites import site_info
 from tests.fakes import FakeLLM
 
@@ -494,6 +495,28 @@ def test_generate_resume_injects_role_style_profile():
     generate_resume("负责财务审计与内控", {"title": "审计专员"}, {}, CaptureLLM())
     assert "金融财务审计类" in prompts[0]
     assert "白底黑字" in prompts[0]
+
+
+def test_docx_template_placeholders_are_filled(tmp_path):
+    from docx import Document
+
+    template = tmp_path / "template.docx"
+    source = Document()
+    source.add_paragraph("{{ name }}")
+    source.add_paragraph("{% for e in experience %}{{ e.company }} - {{ e.role }}{% endfor %}")
+    source.save(template)
+    output = tmp_path / "filled.docx"
+    resume = {
+        "experience": [{"company": "字节跳动", "role": "后端实习"}],
+        "projects": [], "education": [], "skills": [],
+    }
+    ok, reason = fill_docx_template(
+        template, output, resume, {"title": "后端"}, "张三",
+        contact={"phone": "13800000000"},
+    )
+    assert ok, reason
+    text = "\n".join(p.text for p in Document(output).paragraphs)
+    assert "张三" in text and "字节跳动 - 后端实习" in text
 
 
 def test_generate_resume_injects_extra_notes():

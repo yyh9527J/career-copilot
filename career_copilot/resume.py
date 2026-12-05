@@ -28,6 +28,7 @@ from career_copilot.resume_knowledge import (
     select_example_texts,
 )
 from career_copilot.resume_quality import audit_resume
+from career_copilot.retrieval import rank_project_profiles
 from career_copilot.rule_library import (
     build_rule_context,
     load_rule_library,
@@ -1202,13 +1203,14 @@ def generate_resume(profile_text: str, jd: dict, match: dict, llm=None,
         _norm_name(profile.get("name"))
         for profile, _description in _confirmed_projects(attribution, project_profiles)
     }
+    relevant_projects = rank_project_profiles(project_profiles or [], jd, top_k=6)
     projects_text = "\n\n".join(
         project_profile_to_text(
             profile,
             confirmed=bool(_norm_name(profile.get("name")))
             and _norm_name(profile.get("name")) in confirmed_names,
         )
-        for profile in (project_profiles or [])
+        for profile in relevant_projects
     ) or "（未提供项目素材）"
     answers_text = answers_to_text(answers or {})
     highlights_text = highlights_to_text(highlights)

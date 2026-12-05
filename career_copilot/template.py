@@ -126,22 +126,10 @@ class TemplateProfile:
 
 
 def _ocr_image(path: Path, settings: Settings) -> tuple[str, list[str]]:
-    """图片 OCR：依赖缺失时优雅降级，返回 (文本, 提示列表)。"""
-    warnings: list[str] = []
-    try:
-        import pytesseract  # type: ignore[import-not-found]
-        from PIL import Image  # type: ignore[import-not-found]
-    except ImportError:
-        return "", ["图片模板需要可选依赖 pytesseract + Pillow；当前仅能读取文件信息"]
+    """图片 OCR：优先 RapidOCR，依赖缺失时优雅降级。"""
+    from career_copilot.ocr import ocr_image
 
-    try:
-        image = Image.open(path)
-        text = pytesseract.image_to_string(image, lang="chi_sim+eng")
-    except Exception as exc:  # noqa: BLE001
-        return "", [f"OCR 识别失败：{exc}"]
-    if not text.strip():
-        warnings.append("OCR 未识别到文字，图片模板可能只有版式")
-    return text, warnings
+    return ocr_image(path)
 
 
 def detect_sections(text: str) -> list[str]:

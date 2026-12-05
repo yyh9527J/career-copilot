@@ -53,6 +53,7 @@ from career_copilot.template import (
     builtin_template_path,
     parse_template,
 )
+from career_copilot.template_fill import fill_docx_template
 from career_copilot.template_store import resolve_user_template, store_dir
 from career_copilot.trusted_sites import (
     TRUSTED_JOB_SITES,
@@ -1039,7 +1040,24 @@ class CareerService:
             resume = primary["resume"]
             for fmt, filename in (("md", "resume.md"), ("json", "resume.json"),
                                   ("docx", "resume.docx"), ("pdf", "resume.pdf")):
-                write_resume(self._output_path(filename), fmt, resume, jd,
+                target = self._output_path(filename)
+                if fmt == "docx" and (self.last_template or {}).get("suffix") == ".docx":
+                    template_id = str((self.last_template or {}).get("id") or "")
+                    template_path = resolve_user_template(
+                        store_dir(self.settings), template_id
+                    ) if template_id else None
+                    if template_path:
+                        filled, reason = fill_docx_template(
+                            template_path, target, resume, jd,
+                            name=self.last_name, contact=self.last_contact,
+                            intent=self.last_intent,
+                        )
+                        if filled:
+                            result[f"resume_{fmt}"] = filename
+                            continue
+                        if reason not in {"模板没有 Jinja 占位符", "未安装 docxtpl"}:
+                            self.last_warnings.append(f"模板填充失败，已回退默认版式：{reason}")
+                write_resume(target, fmt, resume, jd,
                              name=self.last_name, profile_text=self.last_profile,
                              contact=self.last_contact,
                              layout=(

@@ -56,6 +56,8 @@ Career Copilot 的目标是把这些环节做成一个**可运行的本地工作
 - 支持 GitHub / Gitee / 本地目录 / Demo 地址；
 - 提取 README、依赖、目录结构、代码片段，生成客观项目画像；
 - 支持 PDF、DOCX、Excel、图片、文本简历模板，提取章节与字段；
+- 图片模板通过 RapidOCR 读取，不再只能提示“需要 OCR”；
+- DOCX 模板支持 Jinja 占位符填充：`{{ name }}`、`{{ summary }}`、`{% for e in experience %}{{ e.company }}{% endfor %}`，有占位符时优先保留原模板版式；
 - 模板只提供结构，不把模板里的示例内容写进用户简历。
 
 ### 5. 防幻觉，而不是“让 AI 自由发挥”
@@ -162,7 +164,7 @@ python -m pytest -q
 python -m ruff check career_copilot web tests cli.py
 ```
 
-当前测试结果：**230 passed**。
+当前测试结果：**231 passed**。
 
 ---
 

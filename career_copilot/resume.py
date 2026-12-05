@@ -625,6 +625,140 @@ def _ensure_confirmed_projects(resume: dict, projects: list[dict] | None,
     return resume
 
 
+def _profile_experience_facts(profile_text: str,
+                              profile_fields: dict | None) -> list[dict]:
+    """从结构化档案或文本档案提取经历身份字段，用于补齐生成结果。"""
+    facts: list[dict] = []
+    for item in (profile_fields or {}).get("experience") or []:
+        if not isinstance(item, dict):
+            continue
+        fact = {
+            "company": _text_field(item.get("company")),
+            "role": _text_field(item.get("role") or item.get("position")),
+            "period": _text_field(item.get("period") or item.get("time")),
+        }
+        if fact["company"] or fact["role"]:
+            facts.append(fact)
+    if facts:
+        return facts
+
+    labels = {"公司": "company", "职位": "role", "岗位": "role", "时间": "period"}
+    for line in str(profile_text or "").splitlines():
+        if "公司：" not in line and "公司:" not in line:
+            continue
+        fact = {"company": "", "role": "", "period": ""}
+        for part in re.split(r"[|｜]", line):
+            match = re.search(r"(公司|职位|岗位|时间)\s*[:：]\s*(.+?)\s*$", part)
+            if match:
+                fact[labels[match.group(1)]] = match.group(2).strip()
+        if fact["company"] or fact["role"]:
+            facts.append(fact)
+    return facts
+
+
+def _text_field(value) -> str:
+    return re.sub(r"\s+", " ", str(value or "")).strip()
+
+
+def _identity_key(value: str) -> str:
+    return re.sub(r"[\s\-_·.（）()]+", "", str(value or "").casefold())
+
+
+def _fill_experience_identity(resume: dict, profile_text: str,
+                               profile_fields: dict | None) -> None:
+    """模型偶尔丢职位/时间；只从用户档案回填，不用目标岗位臆造。"""
+    facts = _profile_experience_facts(profile_text, profile_fields)
+    entries = [item for item in resume.get("experience") or [] if isinstance(item, dict)]
+    if not facts or not entries:
+        return
+    for entry in entries:
+        company_key = _identity_key(entry.get("company"))
+        role_key = _identity_key(entry.get("role"))
+        for fact in facts:
+            fact_company = _identity_key(fact["company"])
+            fact_role = _identity_key(fact["role"])
+            same_company = company_key and fact_company and (
+                company_key == fact_company
+                or company_key in fact_company or fact_company in company_key
+            )
+            same_role = role_key and fact_role and role_key == fact_role
+            if same_company or same_role:
+                for key in ("company", "role", "period"):
+                    if not _text_field(entry.get(key)) and fact[key]:
+                        entry[key] = fact[key]
+                break
+
+
+def _project_entry_from_profile(profile: dict) -> dict | None:
+    name = _text_field(profile.get("name"))
+    if not name:
+        return None
+    link = _text_field(profile.get("source_url"))
+    if not valid_url(link):
+        link = ""
+    bullets = [
+        _strip_code_refs(str(item).strip())
+        for item in (profile.get("features") or [])
+        if str(item).strip()
+    ][:4]
+    for point in profile.get("code_points") or []:
+        if isinstance(point, dict) and str(point.get("summary") or "").strip():
+            bullets.append(_strip_code_refs(str(point["summary"])))
+        if len(bullets) >= 4:
+            break
+    return {
+        "name": name,
+        "role": _text_field(profile.get("role")),
+        "period": _text_field(profile.get("period")),
+        "link": link,
+        "background": _text_field(profile.get("one_liner") or profile.get("background")),
+        "responsibilities": list(dict.fromkeys(bullets)),
+        "outcomes": [
+            str(item).strip() for item in profile.get("metrics") or []
+            if str(item).strip()
+        ][:2],
+        "tech": [str(item).strip() for item in profile.get("tech_stack") or []
+                 if str(item).strip()],
+        "bullets": [],
+    }
+
+
+def _ensure_resume_completeness(resume: dict, profile_text: str,
+                                profile_fields: dict | None,
+                                relevant_projects: list[dict]) -> dict:
+    """补齐丢失的身份字段，并保留至少 2 个相关项目。
+
+    只使用用户档案/项目画像中的事实；项目不足 2 个时不硬凑，避免为凑数编造。
+    """
+    _fill_experience_identity(resume, profile_text, profile_fields)
+
+    entries = [item for item in resume.get("projects") or [] if isinstance(item, dict)]
+    existing = {_norm_name(item.get("name")) for item in entries if _norm_name(item.get("name"))}
+    for profile in relevant_projects:
+        if len(entries) >= 2:
+            break
+        if not isinstance(profile, dict):
+            continue
+        name = _text_field(profile.get("name"))
+        if not name or _find_project_entry(entries, name) is not None:
+            continue
+        normalized = _norm_name(name)
+        if normalized and any(
+            normalized in item or item in normalized
+            for item in existing if item
+        ):
+            continue
+        if any(_similar_text(name, str(item.get("name") or "")) >= 0.6 for item in entries):
+            continue
+        entry = _project_entry_from_profile(profile)
+        if entry:
+            entries.append(entry)
+            if normalized:
+                existing.add(normalized)
+    resume["projects"] = entries
+    return resume
+
+
 def _zero_experience_guidance(resume: dict, profile_fields: dict | None,
                               jd: dict | None) -> dict:
     """三无学生兜底：不编经历，给出可执行的最小补强计划。"""
@@ -1274,6 +1408,9 @@ def generate_resume(profile_text: str, jd: dict, match: dict, llm=None,
         detail_rules, packaging, llm, extra_notes,
     )
     result = _ensure_confirmed_projects(result, project_profiles, attribution)
+    result = _ensure_resume_completeness(
+        result, profile_text, profile_fields, relevant_projects
+    )
     result = _strip_low_value_resume(result)
     result["style_profile"] = style_profile.get("id")
     result["layout"] = profile_layout(style_profile)

@@ -88,6 +88,12 @@ def audit_resume(resume: dict, jd: dict | None = None) -> dict:
         warnings.append("缺少职业概述")
     if not resume.get("skills") and not resume.get("skill_groups"):
         warnings.append("缺少专业技能")
+    for item in resume.get("experience") or []:
+        if not _text(item.get("role")) and (
+            _text(item.get("company")) or _text(item.get("background"))
+        ):
+            warnings.append("工作经历缺少职位名，建议补回公司对应的岗位名称")
+            break
     for item in sections:
         if len(item.get("responsibilities") or []) > 4:
             warnings.append("单段职责超过 4 条，建议只保留 1–2 条核心亮点，其余简写")

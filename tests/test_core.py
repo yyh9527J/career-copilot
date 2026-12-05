@@ -315,6 +315,50 @@ def test_generate_resume_builds_confirmed_project_from_code_points():
     assert any("补全项目经历" in warning for warning in resume["warnings"])
 
 
+def test_generate_resume_repairs_identity_and_keeps_second_project():
+    """模型漏写职位名或只写一个项目时，从档案补齐，不丢第二个相关项目。"""
+    profile = (
+        "【实习/工作经历】\n"
+        "1. 公司：字节跳动 | 职位：AI应用开发实习生 | 时间：2025.06-2026.01\n"
+    )
+    projects = [
+        {
+            "name": "通用领域文档助手",
+            "one_liner": "领域配置化的 LangGraph 文档助手",
+            "tech_stack": ["Python", "LangGraph"],
+            "features": ["实现多节点对话流程"],
+        },
+        {
+            "name": "job-market-agent",
+            "one_liner": "带意图确认的岗位搜索 Agent",
+            "tech_stack": ["Python", "LangGraph"],
+            "features": ["实现意图确认与工具调用"],
+        },
+    ]
+    payload = {
+        "summary": "AI 应用开发",
+        "skills": ["Python"],
+        "experience": [{"company": "字节跳动", "background": "参与 AI 应用开发"}],
+        "projects": [{
+            "name": "通用领域文档助手",
+            "background": "领域配置化的 LangGraph 文档助手",
+            "responsibilities": ["实现多节点对话流程"],
+        }],
+        "education": [],
+        "suggestions": [],
+    }
+    resume = generate_resume(
+        profile, {"title": "AI应用开发", "skills": ["Python"]}, {},
+        FakeLLM([json.dumps(payload, ensure_ascii=False)]),
+        project_profiles=projects,
+    )
+    assert resume["experience"][0]["role"] == "AI应用开发实习生"
+    assert resume["experience"][0]["period"] == "2025.06-2026.01"
+    names = {item["name"] for item in resume["projects"]}
+    assert "通用领域文档助手" in names
+    assert "job-market-agent" in names
+
+
 def test_generate_resume_prompt_carries_attribution():
     prompts = []
 

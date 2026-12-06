@@ -54,6 +54,9 @@ include = ["career_copilot*", "web*"]
 [tool.setuptools.package-data]
 # 简历知识库与内置模板随包分发，安装后也能直接使用
 career_copilot = [
+    "assets/fonts/*.ttf",
+    "assets/fonts/*.txt",
+    "assets/fonts/*.md",
     "knowledge/**/*.md",
     "knowledge/**/*.json",
     "knowledge/**/*.jsonl",

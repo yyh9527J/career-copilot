@@ -103,6 +103,77 @@ _SKILL_TEXT_ALIASES = (
     (re.compile(r"(?<![a-z0-9])llms?(?![a-z0-9])", re.I), "llm"),
 )
 
+# 相邻技能的可迁移系数：目标技能 -> (同族技能, 迁移折扣)。
+# 例：会 LangGraph 不等于会 LangChain，但不应按“完全不会”计 0；
+# 会 Python 的后端经验对 Node/Go 有部分迁移，但不等于熟练。
+SKILL_FAMILIES: dict[str, tuple[str, ...]] = {
+    "langchain": ("langgraph", "llamaindex", "dify", "coze", "spring ai", "semantic kernel"),
+    "langgraph": ("langchain", "llamaindex", "dify", "coze", "spring ai", "semantic kernel"),
+    "llamaindex": ("langchain", "langgraph", "dify", "coze", "spring ai", "semantic kernel"),
+    "dify": ("langchain", "langgraph", "llamaindex", "coze", "n8n"),
+    "coze": ("dify", "langchain", "langgraph", "llamaindex", "n8n"),
+    "python": ("java", "go", "node.js", "javascript", "typescript"),
+    "java": ("python", "go", "node.js", "typescript"),
+    "go": ("python", "java", "node.js"),
+    "node.js": ("javascript", "typescript", "python", "java"),
+    "javascript": ("typescript", "node.js", "python", "react", "vue"),
+    "typescript": ("javascript", "node.js", "python"),
+    "fastapi": ("flask", "django", "spring boot", "node.js"),
+    "flask": ("fastapi", "django", "spring boot"),
+    "django": ("fastapi", "flask", "spring boot"),
+    "spring boot": ("fastapi", "flask", "django"),
+    "mysql": ("postgresql", "sqlite", "redis", "mongodb"),
+    "postgresql": ("mysql", "sqlite", "redis"),
+    "sqlite": ("mysql", "postgresql"),
+    "redis": ("mysql", "postgresql", "mongodb"),
+    "react": ("vue", "javascript", "typescript", "next.js"),
+    "vue": ("react", "javascript", "typescript", "next.js"),
+    "next.js": ("react", "vue", "javascript", "typescript"),
+    "css": ("javascript", "typescript", "react", "vue"),
+    "milvus": ("chroma", "faiss", "pinecone", "向量数据库"),
+    "chroma": ("milvus", "faiss", "pinecone", "向量数据库"),
+    "faiss": ("milvus", "chroma", "pinecone", "向量数据库"),
+    "pinecone": ("milvus", "chroma", "faiss", "向量数据库"),
+    "向量数据库": ("milvus", "chroma", "faiss", "pinecone"),
+    "sft": ("lora", "qlora", "微调"),
+    "lora": ("sft", "qlora", "微调"),
+    "qlora": ("sft", "lora", "微调"),
+    "agent": ("multi-agent", "mcp", "function calling"),
+    "multi-agent": ("agent", "mcp", "function calling"),
+    "mcp": ("agent", "multi-agent", "function calling"),
+    "function calling": ("agent", "mcp", "multi-agent"),
+    "rag": ("检索增强", "向量数据库"),
+    "restful": ("api", "sse", "websocket"),
+    "sse": ("websocket", "restful", "api"),
+    "websocket": ("sse", "restful", "api"),
+}
+
+# AI 应用岗的核心栈：这些技能决定“能不能上手”，其余必备技能更多是“进来后再补”。
+CORE_SKILLS = {
+    "python", "java", "go", "node.js", "javascript", "typescript",
+    "fastapi", "flask", "django", "spring boot",
+    "sql", "mysql", "postgresql", "sqlite", "redis", "mongodb",
+    "git", "docker",
+    "langchain", "langgraph", "llamaindex", "dify", "coze",
+    "rag", "检索增强", "agent", "multi-agent", "mcp", "function calling",
+    "prompt", "prompt engineering", "llm", "api", "restful", "sse", "websocket",
+}
+
+# 迁移折扣按“目标技能”的稀缺程度分档，而不是按来源技能。
+TRANSFER_CREDIT = {
+    "langchain": 0.7, "langgraph": 0.7, "llamaindex": 0.7,
+    "dify": 0.5, "coze": 0.5,
+    "python": 0.5, "java": 0.4, "go": 0.4, "node.js": 0.4,
+    "javascript": 0.4, "typescript": 0.4, "css": 0.3,
+    "fastapi": 0.6, "flask": 0.6, "django": 0.6, "spring boot": 0.4,
+    "mysql": 0.5, "postgresql": 0.5, "sqlite": 0.5, "redis": 0.4,
+    "react": 0.4, "vue": 0.4, "next.js": 0.4,
+    "milvus": 0.5, "chroma": 0.5, "faiss": 0.5, "pinecone": 0.5,
+    "向量数据库": 0.5, "sft": 0.5, "lora": 0.5, "qlora": 0.5, "微调": 0.5,
+    "agent": 0.6, "multi-agent": 0.5, "mcp": 0.6, "function calling": 0.6,
+    "rag": 0.7, "restful": 0.5, "sse": 0.4, "websocket": 0.4,
+}
+
 
 def _canonical_skill_text(value: str) -> str:
     """把技能/文本里的常见同义写法统一成 canonical 形式。"""
@@ -357,6 +428,63 @@ def _skill_evidence(skill: str, profile_text: str,
     return 0.0
 
 
+def _is_core_skill(skill: str) -> bool:
+    return _canonical_skill_text(skill).strip().lower() in CORE_SKILLS
+
+
+def _transferable_evidence(skill: str, profile_text: str,
+                           project_profiles: list[dict] | None) -> float:
+    """相邻技能的部分证据：只补“完全没写过”的技能，不覆盖已有证据。"""
+    key = _canonical_skill_text(skill).strip().lower()
+    aliases = SKILL_FAMILIES.get(key)
+    credit = TRANSFER_CREDIT.get(key, 0.0)
+    if not aliases or credit <= 0:
+        return 0.0
+    best = 0.0
+    for alias in aliases:
+        value = _skill_evidence(alias, profile_text, project_profiles)
+        if value > best:
+            best = value
+    return round(best * credit, 2)
+
+
+def _grad_years(text: str) -> set[int]:
+    """从“26届 / 2026届 / 27、28届”提取毕业年份。"""
+    years: set[int] = set()
+    for match in re.finditer(r"(20\d{2}|\d{2})\s*届", str(text or "")):
+        raw = match.group(1)
+        value = int(raw)
+        if value < 100:
+            value += 2000
+        if 2000 <= value <= 2100:
+            years.add(value)
+    return years
+
+
+def _grad_year_blocked(jd: dict, prefs: dict | None) -> tuple[bool, str]:
+    """届别硬门槛：岗位写明 26 届且候选人是 27/28 届时，不应投。"""
+    prefs = prefs or {}
+    target = {int(item) for item in prefs.get("grad_years") or []}
+    if not target:
+        return False, ""
+    text = " ".join([
+        str(jd.get("title") or ""),
+        " ".join(str(item) for item in jd.get("requirements") or []),
+        " ".join(str(item) for item in jd.get("responsibilities") or []),
+        " ".join(str(item) for item in jd.get("skills") or []),
+    ])
+    years = _grad_years(text)
+    if not years:
+        return False, ""
+    if years & target:
+        return False, ""
+    return (
+        True,
+        "届别门槛：岗位面向 " + "/".join(str(y) for y in sorted(years))
+        + " 届，目标是 " + "/".join(str(y) for y in sorted(target)) + " 届",
+    )
+
+
 def _city_score(jd_city: str, expected: str) -> tuple[float | None, bool | None, str]:
     """城市维度分数、是否满足、原因。未填期望城市时返回 (None, None, "")。"""
     expected = str(expected or "").strip()
@@ -457,6 +585,14 @@ def score_match(jd: dict, profile_text: str,
         skill: _skill_evidence(skill, profile_text, project_profiles)
         for skill in skills
     }
+    transferred: list[str] = []
+    for skill in skills:
+        if evidence[skill] > 0:
+            continue
+        credit = _transferable_evidence(skill, profile_text, project_profiles)
+        if credit > 0:
+            evidence[skill] = credit
+            transferred.append(skill)
     matched = [skill for skill in skills if evidence[skill] > 0]
     groups = _alternative_groups(jd, required)
     grouped = {skill for group in groups for skill in group}
@@ -473,10 +609,14 @@ def score_match(jd: dict, profile_text: str,
 
     required_cov = 0.0
     if required_units:
-        required_cov = sum(
-            max(evidence[skill] for skill in members)
+        unit_weights = [
+            1.0 if any(_is_core_skill(skill) for skill in members) else 0.45
             for members, _is_group in required_units
-        ) / len(required_units)
+        ]
+        required_cov = sum(
+            weight * max(evidence[skill] for skill in members)
+            for weight, (members, _is_group) in zip(unit_weights, required_units)
+        ) / sum(unit_weights)
 
     if required_units and bonus:
         bonus_cov = sum(evidence[skill] for skill in bonus) / len(bonus)
@@ -561,6 +701,11 @@ def score_match(jd: dict, profile_text: str,
             f"{DEGREE_LABELS.get(user_degree, '其他')}",
         )
 
+    grad_year_blocked, grad_reason = _grad_year_blocked(jd, prefs)
+    if grad_year_blocked:
+        score = min(score, 35)
+        reasons.insert(0, grad_reason)
+
     direction_blocked = False
     family = role_family(jd)
     gate = _direction_gate(jd, target_family)
@@ -592,6 +737,8 @@ def score_match(jd: dict, profile_text: str,
         verdict, label = "avoid", "不建议"
     if degree_blocked:
         verdict, label = "avoid", "不建议"
+    if grad_year_blocked:
+        verdict, label = "avoid", "不建议"
     if schedule_blocked:
         verdict, label = "avoid", "不建议"
 
@@ -603,6 +750,7 @@ def score_match(jd: dict, profile_text: str,
         "direction_blocked": direction_blocked,
         "schedule_blocked": schedule_blocked,
         "degree_blocked": degree_blocked,
+        "grad_year_blocked": grad_year_blocked,
         "dimensions": {
             key: int(round(value * 100)) for key, value in dimensions.items()
         },

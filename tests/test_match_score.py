@@ -292,3 +292,54 @@ def test_ai_app_target_marks_plain_fullstack_as_backend():
     assert result["role_family"] == "backend"
     assert result["direction_blocked"] is True
     assert result["verdict"] == "avoid"
+
+
+def test_transferable_framework_skill_gets_partial_credit():
+    job = _jd(
+        title="AI 应用开发实习生",
+        skills=["Python", "LangChain", "RAG", "Agent"],
+        responsibilities=["用 LangChain 搭建知识库问答"],
+        requirements=["熟悉 Python、LangChain、RAG、Agent"],
+    )
+    result = score_match(
+        job,
+        "熟悉 Python、LangGraph、RAG、Agent，做过 Agent 项目",
+        target_family="ai_app",
+        prefs={"city": "上海", "days_per_week": 4, "months": 6},
+    )
+    assert "LangChain" in result["matched_skills"]
+    assert result["tech_coverage"] >= 70
+
+
+def test_grad_year_gate_blocks_26_jie():
+    job = _jd(
+        title="26届校招-AI Agent开发",
+        skills=["Python", "Agent", "RAG"],
+        responsibilities=["Agent 应用开发"],
+        requirements=["2026 届本科及以上"],
+    )
+    result = score_match(
+        job,
+        "熟悉 Python、Agent、RAG，2027/2028 届本科",
+        target_family="ai_app",
+        prefs={"city": "上海", "days_per_week": 4, "months": 6, "grad_years": [2027, 2028]},
+    )
+    assert result["grad_year_blocked"] is True
+    assert result["verdict"] == "avoid"
+    assert result["score"] <= 35
+
+
+def test_grad_year_gate_allows_2027_2028():
+    job = _jd(
+        title="2027/2028届 AI 应用开发",
+        skills=["Python", "Agent", "RAG"],
+        responsibilities=["Agent 应用开发"],
+        requirements=["2027/2028 届本科及以上"],
+    )
+    result = score_match(
+        job,
+        "熟悉 Python、Agent、RAG，2027/2028 届本科",
+        target_family="ai_app",
+        prefs={"city": "上海", "days_per_week": 4, "months": 6, "grad_years": [2027, 2028]},
+    )
+    assert result["grad_year_blocked"] is False

@@ -486,6 +486,42 @@
     history.replaceState({}, '', cleanUrl);
   }
   let sessionId = localStorage.getItem('career_session') || null;
+  // 旧版本可能存过非 UUID；后端只认 UUID，先丢掉避免漏斗被拆成两段。
+  if (sessionId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(sessionId)) {
+    sessionId = null;
+  }
+  // 漏斗：只记录动作和少量上下文；source 是 session_start 的属性，不是独立事件。
+  const ANALYTICS_SOURCE = (new URLSearchParams(location.search).get('src') || 'direct').slice(0, 40);
+
+  function newSessionId() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    const bytes = new Uint8Array(16);
+    if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(bytes);
+    else for (let i = 0; i < 16; i++) bytes[i] = Math.floor(Math.random() * 256);
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+
+  function ensureSessionId() {
+    if (!sessionId) {
+      sessionId = newSessionId();
+      try { localStorage.setItem('career_session', sessionId); } catch (e) { /* ignore */ }
+    }
+    return sessionId;
+  }
+
+  function track(event, meta) {
+    try {
+      fetch('/analytics/event', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        keepalive: true,
+        body: JSON.stringify({event, session_id: ensureSessionId(), meta: meta || {}}),
+      }).catch(() => {});
+    } catch (e) { /* 埋点失败不影响主流程 */ }
+  }
   let templatePath = '';
   let templateId = '';
   let templateCache = [];
@@ -942,6 +978,8 @@
     button.disabled = true;
     button.textContent = mode === 'base' ? '生成通用底稿…' : '生成定向简历…';
     clearError();
+    const generationStartedAt = Date.now();
+    track('generate_started', {mode: mode, count: list.length});
     try {
       const response = await fetch('/resume', {
         method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -964,7 +1002,11 @@
       });
       const data = await response.json();
       showWarnings(data.warnings || []);
-      if (data.error) { showError(data.error); return; }
+      if (data.error) {
+        track('generate_failed', {mode: mode, error_type: 'api_error', duration_ms: Date.now() - generationStartedAt});
+        showError(data.error);
+        return;
+      }
       lastExtraNotes = extraNotes || '';
       lastZeroExperience = zeroData || {};
       lastProjects = data.projects || lastProjects;
@@ -983,6 +1025,7 @@
         showToast(`还有 ${pendingQuestions.length} 个问题，可在左侧个人档案继续补充。`);
       }
     } catch (e) {
+      track('generate_failed', {mode: mode, error_type: (e && e.name) || 'Error', duration_ms: Date.now() - generationStartedAt});
       showError('生成失败：' + e.message);
     } finally {
       button.disabled = false;
@@ -1140,6 +1183,14 @@
       div.dataset.externalId = card.external_id || '';
       div.dataset.status = fb;
       div.dataset.index = String(card.index);
+      div.addEventListener('click', (event) => {
+        if (event.target.closest && event.target.closest('a,button,label,input')) return;
+        track('job_viewed', {
+          job_id: div.dataset.externalId,
+          match_score: card.match_score ?? null,
+          index: card.index,
+        });
+      }, {once: true});
       const meta = [
         ['公司', card.company], ['城市', card.city], ['薪资', card.salary],
         ['经验', card.experience], ['学历', card.education], ['来源', card.site_label],
@@ -1275,6 +1326,29 @@
         <a class="download-btn" href="/sessions/${encodeURIComponent(sessionId)}/files/resume.docx" download>下载 DOCX（可编辑）</a>
         <span class="hint">下载文件只含简历正文，不含建议与提示。</span>`;
       resumePanel.appendChild(downloads);
+      const feedback = document.createElement('div');
+      feedback.className = 'resume-feedback';
+      feedback.style.cssText = 'margin:8px 0 14px;padding:10px 12px;border:1px solid #e5e7eb;border-radius:8px;font-size:13px;background:#fafafa';
+      feedback.innerHTML = '<b>这份简历对你有用吗？</b> <span class="hint" style="margin-left:6px">1–5 分，匿名记录</span>';
+      const scale = document.createElement('div');
+      scale.style.cssText = 'display:flex;gap:6px;margin-top:8px';
+      [1, 2, 3, 4, 5].forEach(n => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'secondary';
+        b.textContent = String(n);
+        b.addEventListener('click', () => {
+          track('feedback_submitted', {
+            usefulness: n,
+            job_id: item.jd?.external_id || '',
+            index: index,
+          });
+          feedback.innerHTML = '<span class="hint">已记录，谢谢。</span>';
+        });
+        scale.appendChild(b);
+      });
+      feedback.appendChild(scale);
+      resumePanel.appendChild(feedback);
       if (item.resume?.notice) {
         const notice = document.createElement('p');
         notice.className = 'resume-notice';
@@ -2091,6 +2165,11 @@
   }
 
   // ---------- 初始化 ----------
+  ensureSessionId();
+  track('session_start', {
+    source: ANALYTICS_SOURCE,
+    device: window.innerWidth < 768 ? 'mobile' : 'desktop',
+  });
   $('add-edu').addEventListener('click', addEduCard);
   $('add-exp').addEventListener('click', addExpCard);
   restoreProfileFields();

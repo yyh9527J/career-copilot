@@ -16,7 +16,7 @@ from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from career_copilot.analytics import FunnelStore
+from career_copilot.analytics import CLIENT_EVENTS, FunnelStore
 from career_copilot.clarify import profile_fields_to_text
 from career_copilot.config import (
     ENV_WRITABLE_KEYS,
@@ -231,6 +231,14 @@ class FeedbackRequest(BaseModel):
     company: str = Field(default="")
     note: str = Field(default="")
     candidate_id: str = Field(default="default", max_length=80)
+
+
+class ClientEvent(BaseModel):
+    """前端漏斗事件：只收动作和少量上下文，不收简历正文/姓名/手机号。"""
+
+    event: str = Field(..., min_length=1, max_length=40)
+    session_id: str = Field(default="", max_length=80)
+    meta: dict[str, Any] = Field(default_factory=dict)
 
 
 class RunResponse(BaseModel):
@@ -470,10 +478,10 @@ def create_app(settings: Settings | None = None, llm=_UNSET) -> FastAPI:
             )
         return response
 
-    def record_funnel(event: str, session_id: str = "") -> None:
+    def record_funnel(event: str, session_id: str = "", **meta: Any) -> None:
         """埋点失败不能影响主流程。"""
         try:
-            app.state.funnel.record(event, session_id=session_id)
+            app.state.funnel.record(event, session_id=session_id, **meta)
         except Exception:  # noqa: BLE001 - 分析降级不能影响业务
             pass
 
@@ -498,6 +506,16 @@ def create_app(settings: Settings | None = None, llm=_UNSET) -> FastAPI:
             "summary": app.state.funnel.summary(days),
             "recent": app.state.funnel.recent(20),
         }
+
+    @app.post("/analytics/event")
+    def client_event(payload: ClientEvent):
+        """前端事件白名单：只记录界面动作，不接收简历正文或个人信息。"""
+        if payload.event not in CLIENT_EVENTS:
+            raise HTTPException(status_code=400, detail="unknown analytics event")
+        if len(json.dumps(payload.meta, ensure_ascii=False)) > 1000:
+            raise HTTPException(status_code=400, detail="analytics meta too large")
+        record_funnel(payload.event, payload.session_id, **payload.meta)
+        return {"ok": True, "event": payload.event}
 
     @app.get("/", include_in_schema=False)
     def index():
@@ -633,7 +651,11 @@ def create_app(settings: Settings | None = None, llm=_UNSET) -> FastAPI:
                         for item in state.get("files", [])
                     ]
                 query = state.get("request", {}).get("query", "")
-                record_funnel("search", runtime.session_id)
+                record_funnel(
+                    "search",
+                    runtime.session_id,
+                    result_count=len(state.get("jobs", [])),
+                )
                 if state.get("stage") == "resume_ready" or state.get("packages"):
                     record_funnel("resume", runtime.session_id)
                 return RunResponse(
@@ -710,7 +732,11 @@ def create_app(settings: Settings | None = None, llm=_UNSET) -> FastAPI:
                     attribution=request.attribution,
                     project_urls=request.project_urls,
                 )
-                record_funnel("search", runtime.session_id)
+                record_funnel(
+                    "search",
+                    runtime.session_id,
+                    result_count=len(runtime.service.last_results or []),
+                )
                 return RunResponse(
                     session_id=runtime.session_id,
                     query=runtime.service.last_query,

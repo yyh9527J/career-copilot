@@ -35,6 +35,21 @@ def test_funnel_endpoint_is_local_and_private(tmp_path, settings):
     assert "query" not in body["summary"]
 
 
+def test_client_event_endpoint_whitelists_and_counts_by_session(settings):
+    app = create_app(settings, llm=None)
+    client = TestClient(app)
+    payload = {"event": "job_viewed", "session_id": "s1", "meta": {"job_id": "j1"}}
+    assert client.post("/analytics/event", json=payload).status_code == 200
+    assert client.post("/analytics/event", json=payload).status_code == 200
+    assert client.post(
+        "/analytics/event",
+        json={"event": "download", "session_id": "s1", "meta": {}},
+    ).status_code == 400
+    summary = client.get("/analytics/funnel").json()["summary"]
+    assert summary["funnel"]["job_viewed"] == 1
+    assert summary["events"]["search"] == 0
+
+
 def test_failed_search_is_not_counted_as_success(settings):
     app = create_app(settings, llm=None)
     client = TestClient(app)

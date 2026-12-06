@@ -12,7 +12,18 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-EVENTS = ("search", "resume", "download", "applied")
+CORE_EVENTS = ("search", "resume", "download", "applied")
+
+# 前端只允许上报这些“界面动作”；下载/成功等以后端为准，避免同一动作重复计数。
+CLIENT_EVENTS = (
+    "session_start",
+    "job_viewed",
+    "generate_started",
+    "generate_failed",
+    "feedback_submitted",
+)
+
+EVENTS = CORE_EVENTS + CLIENT_EVENTS
 
 
 class FunnelStore:
@@ -69,6 +80,11 @@ class FunnelStore:
                 "WHERE created_at >= ? GROUP BY name",
                 (since,),
             ).fetchall()
+            session_rows = conn.execute(
+                "SELECT name, COUNT(DISTINCT session_id) AS n FROM funnel_events "
+                "WHERE created_at >= ? AND session_id != '' GROUP BY name",
+                (since,),
+            ).fetchall()
             unique = conn.execute(
                 "SELECT COUNT(DISTINCT session_id) AS n FROM funnel_events "
                 "WHERE created_at >= ? AND session_id != ''",
@@ -77,10 +93,16 @@ class FunnelStore:
         counts = {name: 0 for name in EVENTS}
         for row in rows:
             counts[row["name"]] = int(row["n"])
+        funnel = {name: 0 for name in EVENTS}
+        for row in session_rows:
+            funnel[row["name"]] = int(row["n"])
         search = counts["search"]
         return {
             "window_days": days,
-            "events": counts,
+            # 兼容旧调用方：events 只保留原来的 4 个业务事件。
+            "events": {name: counts[name] for name in CORE_EVENTS},
+            # 新漏斗按 session 去重；事件总数在 events 里，避免重复点击放大转化率。
+            "funnel": funnel,
             "unique_sessions": int(unique),
             "conversion": {
                 "search_to_resume": round(counts["resume"] / search, 3) if search else 0,

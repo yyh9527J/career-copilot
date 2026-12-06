@@ -418,14 +418,57 @@ def create_app(settings: Settings | None = None, llm=_UNSET) -> FastAPI:
     async def api_token_guard(request: Request, call_next):
         """可选写接口鉴权；默认不设 token，保持本地单机零配置。"""
         token = (app.state.settings.app_api_token or "").strip()
-        mutating = request.method in {"POST", "PUT", "PATCH", "DELETE"}
-        if token and mutating and request.url.path not in {"/health"}:
+        path = request.url.path
+        method = request.method
+        # 公网 demo 默认关闭管理接口：即使没有配置 APP_API_TOKEN，也不能改 .env、
+        # 删会话/模板/导入的 JD 或读取运行指标。导入、上传和项目分析属于用户功能，保留。
+        admin_write = (
+            (method == "POST" and path == "/settings")
+            or (method == "DELETE" and (
+                path.startswith("/sessions/")
+                or path.startswith("/templates/")
+                or path.startswith("/jd/imported/")
+            ))
+        )
+        admin_read = path in {"/metrics", "/analytics/funnel"}
+        if app.state.settings.demo_mode and (admin_write or admin_read):
+            supplied = request.headers.get("x-api-token", "")
+            if not token or supplied != token:
+                return JSONResponse(
+                    {"detail": "演示模式已禁用该管理接口"}, status_code=403
+                )
+        mutating = method in {"POST", "PUT", "PATCH", "DELETE"}
+        if token and mutating and path not in {"/health"}:
             supplied = request.headers.get("x-api-token", "")
             if supplied != token:
                 return JSONResponse(
                     {"detail": "缺少或错误的 X-API-Token"}, status_code=401
                 )
         return await call_next(request)
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):
+        """补齐公网部署的基础安全响应头。"""
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault(
+            "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
+        )
+        response.headers.setdefault(
+            "Content-Security-Policy",
+            "default-src 'self'; img-src 'self' data: https:; "
+            "style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; "
+            "connect-src 'self'; font-src 'self' data:; "
+            "frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+        )
+        proto = request.headers.get("x-forwarded-proto") or request.url.scheme
+        if proto == "https":
+            response.headers.setdefault(
+                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+            )
+        return response
 
     def record_funnel(event: str, session_id: str = "") -> None:
         """埋点失败不能影响主流程。"""

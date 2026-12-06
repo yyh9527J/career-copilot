@@ -16,7 +16,7 @@
 - **每条 claim 都能回到素材**：数字、强表述、技能会进入证据台账，缺依据时标为「待核对」，不悄悄编造。
 - **零 Key 也能跑**：`DEMO_MODE=1` 使用固定虚构数据走通搜索 → 生成 → 下载，方便演示和录屏。
 
-> 在线 Demo 需要单独部署（见 [部署文档](docs/deployment.md)）。仓库内提供 `DEMO_MODE=1`，本地无需任何 API Key 即可体验。
+> 在线 Demo：<https://zeroth-whippet-d5gy2tni0a57222c6-1552142281.ap-shanghai.app.tcloudbase.com/>（零 Key，`DEMO_MODE=1`）。本地运行方式见 [部署文档](docs/deployment.md)。
 
 ---
 
@@ -177,7 +177,7 @@ career_copilot/
 ├── demo_data.py         零 Key 演示数据
 ├── exporters.py         Markdown / JSON / DOCX / PDF 渲染
 ├── service.py           搜索、准备、生成、导出的业务编排
-├── graph.py             LangGraph 自动流水线
+├── graph.py             LangGraph 自动流水线（含审计 → 修复循环）
 └── prompts.py           集中管理的提示词
 
 web/                     FastAPI + 单页前端
@@ -234,7 +234,7 @@ curl -X POST http://127.0.0.1:8010/resume \
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest -q                       # 286 tests
+python -m pytest -q                       # 289 tests
 ruff check career_copilot web eval tests cli.py
 
 python eval/run_eval.py                   # 4 个合成 golden cases

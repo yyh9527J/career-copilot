@@ -720,16 +720,37 @@ class CareerService:
         info["fit"] = assess_fit(info, jd)
         return info
 
-    def _demo_packages(self, jds: list[dict], profile_fields: dict | None = None) -> list[dict]:
-        """演示模式：固定虚构简历，完全跳过模型调用。"""
+    def _demo_prefs(self, profile_fields: dict | None = None) -> dict:
+        """演示模式的匹配偏好：固定演示候选人，忽略用户填的城市/薪资。"""
         fields = profile_fields or {}
-        self.last_name = DEMO_NAME
-        self.last_contact = dict(DEMO_CONTACT)
+        return {
+            "city": "",
+            "salary": "",
+            "degree": best_degree(fields) or "本科",
+            "years": 0,
+            "hard_city": False,
+            "hard_salary": False,
+        }
+
+    def _apply_demo_identity(self, profile_fields: dict | None = None) -> None:
+        """演示模式只采用表单里的姓名/联系方式/意向，不采用会改变评分的城市与技能。"""
+        fields = profile_fields or {}
+        self.last_name = str(fields.get("name") or "").strip() or DEMO_NAME
+        contact = {
+            key: str(fields.get(key) or "").strip()
+            for key in ("phone", "email", "wechat", "homepage")
+            if str(fields.get(key) or "").strip()
+        }
+        self.last_contact = contact or dict(DEMO_CONTACT)
         self.last_intent = self._profile_intent(fields) or {
             "intended_role": "AI 应用开发实习生",
             "intended_city": "上海",
             "availability": "每周 4 天，可实习 6 个月",
         }
+
+    def _demo_packages(self, jds: list[dict], profile_fields: dict | None = None) -> list[dict]:
+        """演示模式：固定虚构简历，完全跳过模型调用。"""
+        self._apply_demo_identity(profile_fields)
         self.last_matches = [self._score_jd(jd, self.last_match_profile) for jd in jds]
         self.last_resumes = []
         for index, jd in enumerate(jds):
@@ -739,8 +760,8 @@ class CareerService:
                 "jd": jd,
                 "match": self.last_matches[index],
                 "resume": resume,
-                "name": DEMO_NAME,
-                "contact": dict(DEMO_CONTACT),
+                "name": self.last_name,
+                "contact": dict(self.last_contact),
                 "layout": dict(resume.get("layout") or {}),
                 "intent": dict(self.last_intent),
                 "kind": "demo",
@@ -749,16 +770,17 @@ class CareerService:
         self.last_generation_kind = "demo"
         return self.last_resumes
 
-    def _demo_build(self, profile_text: str, top_n: int | None = None) -> list[dict]:
+    def _demo_build(self, profile_text: str, top_n: int | None = None,
+                    profile_fields: dict | None = None) -> list[dict]:
         if not self.last_results:
             self.search({"query": "AI 应用开发 实习", "category": "jobs", "limit": 3})
-        self.last_profile = self.last_match_profile = self._enrich_profile(
-            (profile_text or "").strip() or DEMO_PROFILE
-        )
-        self.last_prefs = self._match_prefs({})
+        # 演示岗位和演示候选人是固定数据。用户填表只影响姓名、联系方式和求职意向，
+        # 不能让缺少“技能”行的表单文本覆盖 DEMO_PROFILE，否则所有岗位都会掉到 9 分。
+        self.last_profile = self.last_match_profile = self._enrich_profile(DEMO_PROFILE)
+        self.last_prefs = self._demo_prefs(profile_fields)
         count = min(top_n or self.settings.top_jobs_for_resume, len(self.last_results))
         self.last_jds = demo_jds(count)
-        return self._demo_packages(self.last_jds)
+        return self._demo_packages(self.last_jds, profile_fields)
 
     def _merge_match(self, match: dict) -> None:
         url = str(match.get("url") or "")
@@ -875,7 +897,7 @@ class CareerService:
         用户选定岗位后再调用 generate_resumes，避免无条件生成多份简历。
         """
         if self.settings.demo_mode:
-            return self._demo_build(profile_text, top_n)
+            return self._demo_build(profile_text, top_n, profile_fields)
         profile_text = (profile_text or "").strip()
         if not profile_text:
             raise ValueError("用户背景不能为空")
@@ -964,11 +986,20 @@ class CareerService:
         self._jd_cache = {}
 
         self.search(request)
-        self.last_match_profile = self._enrich_profile(profile_text)
-        self.last_prefs = self._match_prefs(profile_fields)
+        if self.settings.demo_mode:
+            # 演示模式搜索阶段也用固定候选人画像，否则用户填了城市/岗位后，
+            # 卡片会按表单文本打出 45 分，和生成阶段的 77/66/63 对不上。
+            self.last_profile = self.last_match_profile = self._enrich_profile(DEMO_PROFILE)
+            self.last_prefs = self._demo_prefs(profile_fields)
+            self._apply_demo_identity(profile_fields)
+        else:
+            self.last_match_profile = self._enrich_profile(profile_text)
+            self.last_prefs = self._match_prefs(profile_fields)
         matches: list[dict] = []
         for row in self.last_results:
-            jd = self._light_jd(row)
+            # 演示岗位的完整技能写在 demo_data 里，搜索卡片直接用它评分，
+            # 才能和生成阶段（同样使用完整演示 JD）得到一致分数。
+            jd = self._full_jd(row) if self.settings.demo_mode else self._light_jd(row)
             self.last_light_jds.append(jd)
             matches.append(self._score_jd(jd, self.last_match_profile))
         min_score = max(0, min(100, int(request.get("min_match_score") or 0)))
@@ -1046,7 +1077,9 @@ class CareerService:
         """
         if self.settings.demo_mode:
             with self._span("demo_generate"):
-                return self._demo_build(profile_text, len(imported_jds or []) or None)
+                return self._demo_build(
+                    profile_text, len(imported_jds or []) or None, profile_fields
+                )
         extra_jds = [dict(jd) for jd in (imported_jds or []) if jd.get("title")]
         if not self.last_results and not extra_jds:
             raise ValueError("请先搜索岗位，或先导入一份 JD")

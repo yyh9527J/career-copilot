@@ -187,6 +187,8 @@ def write_resume(path: Path, fmt: str, resume: dict, jd: dict, name: str = "",
 def _find_cjk_bold_font() -> str | None:
     """查找系统中可用的中文粗体路径。"""
     candidates = [
+        # 随仓库分发的 Noto Sans SC（OFL），保证无系统字体的云环境也能导出中文
+        str(Path(__file__).resolve().parents[1] / "assets" / "fonts" / "NotoSansSC-Regular.ttf"),
         "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
         "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
         "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
@@ -203,6 +205,8 @@ def _find_cjk_bold_font() -> str | None:
 def _find_cjk_font() -> str | None:
     """查找系统中可用的中文字体路径。"""
     candidates = [
+        # 随仓库分发的 Noto Sans SC（OFL），保证无系统字体的云环境也能导出中文
+        str(Path(__file__).resolve().parents[1] / "assets" / "fonts" / "NotoSansSC-Regular.ttf"),
         "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
         "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
         "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
@@ -261,6 +265,16 @@ def _write_resume_pdf(path: Path, resume: dict, jd: dict, name: str = "",
                     boldItalic="CJKResume-Bold",
                 )
                 bold_font_name = "CJKResume-Bold"
+            else:
+                # 没有独立粗体时用同一份中文字体，避免标题回退到 Helvetica
+                bold_font_name = "CJKResume"
+                pdfmetrics.registerFontFamily(
+                    "CJKResume",
+                    normal="CJKResume",
+                    bold="CJKResume",
+                    italic="CJKResume",
+                    boldItalic="CJKResume",
+                )
             font_name = "CJKResume"
         except Exception:  # noqa: BLE001 - 字体注册失败则退回默认字体
             font_name = "Helvetica"

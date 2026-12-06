@@ -80,6 +80,8 @@ X-API-Token: change-me
 
 未设置时保持本地零配置。注意：这不是多租户账号体系，所有会话仍共享同一个数据目录；公网部署应在外层再加登录代理（如 Authelia、Cloudflare Access），或在代码中接入真正的用户系统。
 
+`DEMO_MODE=1` 时还有一层保护：即使没有设置 `APP_API_TOKEN`，`POST /settings`、`DELETE /sessions|templates|jd/imported`、`GET /metrics`、`GET /analytics/funnel` 也会返回 403；需要开放时设置 token 并在请求头带 `X-API-Token`。导入 JD、上传模板和项目分析仍作为演示功能保留。
+
 ## 5. 资源与限制
 
 - 单次会话产物默认 1 小时后清理，`SESSION_TTL_SECONDS` 可调；

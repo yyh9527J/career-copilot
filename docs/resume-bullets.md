@@ -12,7 +12,7 @@
 - 构建适配门槛（fit gate）：在 18 个真实 JD 上，将岗位分为适合/可投/谨慎/不建议四档，其中仅 1 个“可投”、9 个“不建议”，避免低匹配岗位的无效生成。
 - 实现 claim 级证据账本：将简历经历拆成 claim 并回查用户材料，对带数字但无出处的断言标记“待核对”；在 50 条合成幻觉用例上达到 100% 分类准确率（明确不外推到真实简历）。
 - 搭建检索评测：50 条 role-family 用例上，BM25 + 技能召回 Recall@5 = 0.80；加入 hash embedding 后降至 0.78，因此保留词法方案并将向量做成可插拔能力。
-- 接入可观测性：SQLite trace 记录 run/span、p50/p95、token 与成本，提供 `/metrics`；SSE 流式生成与手动 JD 导入降低使用门槛。
+- 接入可观测性：SQLite trace 记录 run/span、p50/p95、token 与成本，提供 `/metrics`；SSE 进度事件与手动 JD 导入降低使用门槛。
 - 建立工程基线：GitHub Actions（Python 3.11/3.12）执行 ruff + pytest；零 Key `DEMO_MODE` 演示；Docker/Render 部署配置。
 
 ## 评测 / 数据

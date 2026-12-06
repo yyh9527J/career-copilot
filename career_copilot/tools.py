@@ -79,12 +79,16 @@ def build_tools(
             "warnings": result.get("warnings", [])[:5],
         }
 
-    def generate_resume_tool(force: bool = False) -> dict:
-        """为当前选中的岗位生成一份定向简历。"""
+    def generate_resume_tool(force: bool = False, extra_notes: str = "") -> dict:
+        """为当前选中的岗位生成一份定向简历；force=True 时跳过适配门禁。"""
+        rows = list(getattr(service, "last_results", []) or [])
+        indexes = list(range(1, len(rows) + 1))
         packages = service.generate_resumes(
             profile_text,
+            indexes=indexes,
             mode="targeted",
             force=force,
+            extra_notes=extra_notes,
         )
         return {
             "count": len(packages),

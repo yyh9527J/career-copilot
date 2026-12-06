@@ -21,9 +21,20 @@
 `career_copilot/graph.py` 在 JD 解析后增加 `check_fit` 节点：
 
 - `enforce_fit=True` 且所有岗位都被适配门禁判定为 `blocked`：走 `blocked` 分支，直接结束，不消耗生成额度；
-- 其他情况：继续 `match_and_write → export_files`。
+- 其他情况：继续 `match_and_write → audit`。
 
 默认 `enforce_fit=False`，保持原有行为；Web 目前仍使用单岗位门禁，流水线级门禁可按需开启。
+
+## 审计 → 修复循环
+
+生成后进入 `audit` 节点，用 `audit_resume` 工具检查第一份简历：
+
+- 质量分 `< 80`，或证据分在 `0–60` 之间：进入 `repair`；
+- `repair` 用 `generate_resume` 工具带审计警告重新生成，然后回到 `audit` 复查；
+- 最多修复 `2` 轮，之后无论分数如何都继续导出，避免无限循环；
+- 审计/修复抛错时保留原稿并写 warning，不阻塞导出。
+
+这是有界、确定性的“生成 → 审计 → 修复”循环，工具在生产路径被真实调用；但不是让模型自由选择工具的自主 Agent，也不是多智能体。
 
 图支持 `checkpointer` 与 `interrupt_before`。传入 `MemorySaver` 并设置 `interrupt_before=["match_and_write"]`，可以停在生成前，人工确认后以 `graph.invoke(None, config=...)` 恢复。
 

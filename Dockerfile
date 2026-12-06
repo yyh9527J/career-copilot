@@ -17,6 +17,7 @@ RUN pip install -r requirements.txt
 COPY career_copilot ./career_copilot
 COPY web ./web
 COPY eval ./eval
+COPY assets ./assets
 COPY pyproject.toml README.md ./
 
 # 数据、上传模板、导出与会话产物都挂载到 /data

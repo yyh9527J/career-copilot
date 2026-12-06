@@ -17,8 +17,12 @@ from career_copilot.config import Settings, load_settings
 from career_copilot.intent import parse_user_request
 from career_copilot.llm import build_llm
 from career_copilot.service import CareerService
+from career_copilot.tools import build_tools
 
 _UNSET = object()
+MAX_REPAIR_ATTEMPTS = 2
+AUDIT_SCORE_FLOOR = 80
+EVIDENCE_SCORE_FLOOR = 60
 
 
 class State(TypedDict, total=False):
@@ -49,6 +53,10 @@ class State(TypedDict, total=False):
     enforce_fit: bool
     force: bool
     fit_blocked: bool
+    quality_audit: dict
+    needs_repair: bool
+    repair_attempts: int
+    repair_history: list[str]
     messages: Annotated[list, "append"]
 
 
@@ -156,6 +164,87 @@ def build_graph(settings: Settings | None = None, service: CareerService | None 
             "stage": "resume_ready",
         }
 
+    def _state_tools(state: State) -> dict:
+        jd = (state.get("jds") or [{}])[0]
+        return {
+            tool.name: tool
+            for tool in build_tools(
+                service,
+                profile_text=state.get("profile_text") or "",
+                project_profiles=getattr(service, "last_projects", []) or [],
+                jd=jd,
+            )
+        }
+
+    def audit_quality(state: State) -> dict:
+        """审计生成结果；分数或证据不足时进入有界修复循环。"""
+        packages = list(state.get("packages") or [])
+        if not packages:
+            return {
+                "quality_audit": {},
+                "needs_repair": False,
+                "stage": "audited",
+            }
+        try:
+            report = _state_tools(state)["audit_resume"].invoke({})
+        except Exception as exc:  # noqa: BLE001 - 审计失败不应中断已生成结果
+            return {
+                "quality_audit": {"error": str(exc)},
+                "needs_repair": False,
+                "stage": "audit_failed",
+                "warnings": list(dict.fromkeys(
+                    list(state.get("warnings") or []) + [f"简历审计失败：{exc}"]
+                )),
+            }
+        if report.get("error"):
+            return {
+                "quality_audit": {"error": report["error"]},
+                "needs_repair": False,
+                "stage": "audited",
+            }
+        score = int(report.get("score") or 0)
+        evidence_score = int(report.get("evidence_score") or 0)
+        warnings = [str(item) for item in (report.get("warnings") or [])][:6]
+        needs_repair = score < AUDIT_SCORE_FLOOR or (
+            0 < evidence_score < EVIDENCE_SCORE_FLOOR
+        )
+        return {
+            "quality_audit": {
+                "score": score,
+                "evidence_score": evidence_score,
+                "warnings": warnings,
+            },
+            "needs_repair": needs_repair,
+            "stage": "audited",
+        }
+
+    def repair_quality(state: State) -> dict:
+        """把审计警告交回生成工具，最多修复 MAX_REPAIR_ATTEMPTS 轮。"""
+        attempt = int(state.get("repair_attempts") or 0) + 1
+        audit = state.get("quality_audit") or {}
+        notes = "；".join(str(item) for item in (audit.get("warnings") or []))[:1500]
+        try:
+            _state_tools(state)["generate_resume"].invoke({
+                "force": True,
+                "extra_notes": notes,
+            })
+        except Exception as exc:  # noqa: BLE001 - 修复失败保留原稿并继续导出
+            return {
+                "repair_attempts": attempt,
+                "needs_repair": False,
+                "stage": "repair_failed",
+                "warnings": list(dict.fromkeys(
+                    list(state.get("warnings") or []) + [f"简历修复失败：{exc}"]
+                )),
+            }
+        return {
+            "packages": list(getattr(service, "last_resumes", []) or []),
+            "matches": getattr(service, "last_matches", state.get("matches") or []),
+            "repair_attempts": attempt,
+            "repair_history": list(state.get("repair_history") or []) + [notes],
+            "stage": "repaired",
+        }
+
     def export_files(state: State) -> dict:
         result = service.export_all()
         return {"files": [{"name": name} for name in result.values()], "stage": "done"}
@@ -169,6 +258,8 @@ def build_graph(settings: Settings | None = None, service: CareerService | None 
     graph.add_node("check_fit", check_fit)
     graph.add_node("blocked", blocked)
     graph.add_node("match_and_write", match_and_write)
+    graph.add_node("audit", audit_quality)
+    graph.add_node("repair", repair_quality)
     graph.add_node("export_files", export_files)
     graph.add_edge(START, "understand")
     graph.add_edge("understand", "read_projects")
@@ -182,7 +273,18 @@ def build_graph(settings: Settings | None = None, service: CareerService | None 
         {"blocked": "blocked", "match_and_write": "match_and_write"},
     )
     graph.add_edge("blocked", END)
-    graph.add_edge("match_and_write", "export_files")
+    graph.add_edge("match_and_write", "audit")
+    graph.add_conditional_edges(
+        "audit",
+        lambda state: (
+            "repair"
+            if state.get("needs_repair")
+            and int(state.get("repair_attempts") or 0) < MAX_REPAIR_ATTEMPTS
+            else "export_files"
+        ),
+        {"repair": "repair", "export_files": "export_files"},
+    )
+    graph.add_edge("repair", "audit")
     graph.add_edge("export_files", END)
     return graph.compile(
         checkpointer=checkpointer,

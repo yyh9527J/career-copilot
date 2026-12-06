@@ -79,6 +79,8 @@ def profile_fields_to_text(fields: dict | None) -> str:
     if education:
         lines.append("【教育背景】")
         for idx, edu in enumerate(education, 1):
+            if not isinstance(edu, dict):
+                continue
             parts = [f"{EDUCATION_REQUIRED[j][1]}：{edu.get(EDUCATION_REQUIRED[j][0], '')}"
                      for j in range(4) if edu.get(EDUCATION_REQUIRED[j][0])]
             extras: list[str] = []
@@ -119,6 +121,8 @@ def profile_fields_to_text(fields: dict | None) -> str:
     if experience:
         lines.append("【实习/工作经历】")
         for idx, exp in enumerate(experience, 1):
+            if not isinstance(exp, dict):
+                continue
             head = " | ".join(f"{EXPERIENCE_REQUIRED[j][1]}：{exp.get(EXPERIENCE_REQUIRED[j][0], '')}"
                               for j in range(3) if exp.get(EXPERIENCE_REQUIRED[j][0]))
             desc = str(exp.get("description") or "").strip()

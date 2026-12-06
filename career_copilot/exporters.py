@@ -208,9 +208,9 @@ def _find_cjk_bold_font() -> str | None:
     return None
 
 
-def _find_cjk_font() -> str | None:
-    """查找中文字体；优先使用随 Python 包分发的字体，确保云构建一定带上。"""
-    candidates = [
+def _cjk_font_candidates() -> list[str]:
+    """按优先级返回所有候选字体，供注册失败时逐个回退。"""
+    return [
         # 字体放在 career_copilot/assets 内，Docker 的 COPY career_copilot 会一并复制。
         str(_BUNDLED_FONT),
         str(Path(__file__).resolve().parents[1] / "assets" / "fonts" / "NotoSansSC-Regular.ttf"),
@@ -223,7 +223,11 @@ def _find_cjk_font() -> str | None:
         "C:/Windows/Fonts/simsun.ttc",
         "C:/Windows/Fonts/simhei.ttf",
     ]
-    for path in candidates:
+
+
+def _find_cjk_font() -> str | None:
+    """查找中文字体；优先使用随 Python 包分发的字体，确保云构建一定带上。"""
+    for path in _cjk_font_candidates():
         if Path(path).is_file():
             return path
     return None
@@ -259,42 +263,43 @@ def _write_resume_pdf(path: Path, resume: dict, jd: dict, name: str = "",
             "未找到中文 PDF 字体；请确认 career_copilot/assets/fonts/"
             "NotoSansSC-Regular.ttf 已随包发布，或安装 fonts-noto-cjk"
         )
-    try:
-        pdfmetrics.registerFont(TTFont("CJKResume", font_path, subfontIndex=0))
-        bold_path = _find_cjk_bold_font()
-        if bold_path:
+    # 云构建可能截断/漏掉包内字体；逐个候选尝试，系统字体可作为回退。
+    candidates = [font_path]
+    for candidate in _cjk_font_candidates():
+        if candidate not in candidates:
+            candidates.append(candidate)
+
+    errors: list[str] = []
+    font_path = ""
+    for candidate in candidates:
+        try:
+            pdfmetrics.registerFont(TTFont("CJKResume", candidate, subfontIndex=0))
+            font_path = candidate
+            break
+        except Exception as exc:  # noqa: BLE001 - 记录后尝试下一个候选
+            errors.append(f"{candidate} ({type(exc).__name__}: {exc})")
+    if not font_path:
+        raise RuntimeError("中文字体注册失败；尝试过：" + " | ".join(errors))
+
+    bold_path = _find_cjk_bold_font()
+    bold_font_name = "CJKResume"
+    if bold_path and bold_path != font_path:
+        try:
             pdfmetrics.registerFont(
                 TTFont("CJKResume-Bold", bold_path, subfontIndex=0)
             )
-            pdfmetrics.registerFontFamily(
-                "CJKResume",
-                normal="CJKResume",
-                bold="CJKResume-Bold",
-                italic="CJKResume",
-                boldItalic="CJKResume-Bold",
-            )
             bold_font_name = "CJKResume-Bold"
-        else:
-            # 没有独立粗体时用同一份中文字体，避免标题回退到 Helvetica
+        except Exception:  # noqa: BLE001 - 粗体不可用时退回常规字重
             bold_font_name = "CJKResume"
-            pdfmetrics.registerFontFamily(
-                "CJKResume",
-                normal="CJKResume",
-                bold="CJKResume",
-                italic="CJKResume",
-                boldItalic="CJKResume",
-            )
-        font_name = "CJKResume"
-    except Exception as exc:  # noqa: BLE001 - 字体损坏/格式不支持时明确失败
-        try:
-            probe = Path(font_path)
-            detail = f"size={probe.stat().st_size}, head={probe.read_bytes()[:12].hex()}"
-        except Exception:  # noqa: BLE001 - 诊断信息不能掩盖原始错误
-            detail = "size=?, head=?"
-        raise RuntimeError(
-            f"中文字体注册失败：{font_path} ({detail}; "
-            f"{type(exc).__name__}: {exc})"
-        ) from exc
+    # 没有独立粗体时用同一份中文字体，避免标题回退到 Helvetica。
+    pdfmetrics.registerFontFamily(
+        "CJKResume",
+        normal="CJKResume",
+        bold=bold_font_name,
+        italic="CJKResume",
+        boldItalic=bold_font_name,
+    )
+    font_name = "CJKResume"
 
     layout = layout or {}
     accent = str(layout.get("accent") or "#2563eb")

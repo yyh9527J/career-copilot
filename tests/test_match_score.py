@@ -183,6 +183,22 @@ def test_product_role_is_soft_direction_penalty():
     assert result["verdict"] != "avoid"
 
 
+def test_product_manager_is_hard_blocked_for_ai_app():
+    job = _jd(
+        title="AI 产品经理实习生",
+        skills=["Agent", "LLM", "数据分析"],
+        responsibilities=["做 AI 产品需求与用户研究"],
+        requirements=["了解 Agent、LLM、数据分析"],
+    )
+    result = score_match(
+        job, "熟悉 Agent、LLM、数据分析，做过产品项目", target_family="ai_app",
+        prefs={"city": "北京", "days_per_week": 4, "months": 6},
+    )
+    assert result["role_family"] == "product"
+    assert result["direction_blocked"] is True
+    assert result["verdict"] == "avoid"
+
+
 def test_ai_backend_is_soft_direction_penalty():
     job = _jd(
         title="AI 后端开发实习生",

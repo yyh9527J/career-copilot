@@ -712,9 +712,13 @@ def score_match(jd: dict, profile_text: str,
     if gate:
         penalty, direction_reason = gate
         score = max(0, score - penalty)
-        # 产品岗和“AI 后端”是邻近方向：扣分但不判死；测试/游戏/算法/纯后端仍判方向不符。
-        soft_direction = family == "product" or (
-            family == "backend" and "ai" in str(jd.get("title") or "").lower()
+        # 产品经理/产品运营是独立职能，不是 AI 应用开发；AI 应用产品等邻近岗仍只扣分。
+        title_lower = str(jd.get("title") or "").lower()
+        hard_product = family == "product" and any(
+            word in title_lower for word in ("产品经理", "产品运营", "产品助理")
+        )
+        soft_direction = (family == "product" and not hard_product) or (
+            family == "backend" and "ai" in title_lower
         )
         direction_blocked = not soft_direction
         reasons.insert(0, direction_reason)

@@ -199,6 +199,36 @@ def test_ai_backend_is_soft_direction_penalty():
     assert result["verdict"] != "avoid"
 
 
+def test_alternative_phrase_with_one_of_language_is_one_group():
+    job = _jd(
+        title="AI 应用开发实习生",
+        skills=["Golang", "Java", "PHP", "Python", "C++"],
+        responsibilities=["开发 AI 应用"],
+        requirements=["至少熟练掌握 Golang/Java/PHP/Python/C++ 一门编程语言"],
+    )
+    result = score_match(
+        job, "熟悉 Python，做过 AI 应用", target_family="ai_app",
+        prefs={"city": "广州", "days_per_week": 4, "months": 6},
+    )
+    assert result["missing_skills"] == []
+    assert result["tech_coverage"] >= 80
+
+
+def test_skill_synonyms_match_across_jd_and_profile():
+    job = _jd(
+        title="AI 应用开发实习生",
+        skills=["Golang", "FunctionCall", "大模型"],
+        responsibilities=["开发 Agent 工具"],
+        requirements=["熟悉 Golang、FunctionCall、大模型"],
+    )
+    result = score_match(
+        job, "熟悉 Go、Function Calling、LLM，做过 AI 应用",
+        target_family="ai_app",
+    )
+    assert result["missing_skills"] == []
+    assert set(result["matched_skills"]) == {"Golang", "FunctionCall", "大模型"}
+
+
 def test_ai_app_target_marks_plain_fullstack_as_backend():
     job = _jd(
         title="全栈研发工程师",

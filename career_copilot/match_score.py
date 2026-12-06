@@ -85,6 +85,28 @@ _ALT_MARKERS = (
     "至少一种", "至少一门", "至少一类", "至少一个", "任一",
     "任意一种", "任意一门", "满足其一", "之一",
 )
+# 真实 JD 还常写“至少熟练掌握 Golang/Java/PHP/Python/C++ 一门”。
+# 只查固定短语会漏掉这种结构，导致五门语言被逐项当成必备。
+_ALT_PATTERNS = (
+    re.compile(r"至少[^。；;\n]{0,80}?(?:一门|一种|一类|一个)"),
+    re.compile(r"任一|任意一种|任意一门|满足其一|之一"),
+)
+# 同一能力的不同写法；匹配前统一，避免“画像写 LLM、JD 写大模型”被当成缺失。
+_SKILL_TEXT_ALIASES = (
+    (re.compile(r"(?<![a-z0-9])golang(?![a-z0-9])", re.I), "go"),
+    (re.compile(r"(?<![a-z0-9])functioncall(?![a-z0-9])", re.I), "function calling"),
+    (re.compile(r"(?<![a-z0-9])function[\s_-]*call(?:ing)?(?![a-z0-9])", re.I), "function calling"),
+    (re.compile(r"大模型", re.I), "llm"),
+    (re.compile(r"(?<![a-z0-9])llms?(?![a-z0-9])", re.I), "llm"),
+)
+
+
+def _canonical_skill_text(value: str) -> str:
+    """把技能/文本里的常见同义写法统一成 canonical 形式。"""
+    text = str(value or "")
+    for pattern, replacement in _SKILL_TEXT_ALIASES:
+        text = pattern.sub(replacement, text)
+    return text
 
 
 def _alternative_groups(jd: dict, required: list[str]) -> list[list[str]]:
@@ -97,6 +119,7 @@ def _alternative_groups(jd: dict, required: list[str]) -> list[list[str]]:
     for line in jd.get("requirements") or []:
         text = str(line)
         has_alt = any(marker in text for marker in _ALT_MARKERS)
+        has_alt = has_alt or any(pattern.search(text) for pattern in _ALT_PATTERNS)
         if not has_alt and "或" not in text:
             continue
         members = [skill for skill in required if skill_in_text(skill, text)]
@@ -175,6 +198,8 @@ def skill_in_text(skill: str, text: str) -> bool:
     text = str(text or "")
     if not skill or not text:
         return False
+    skill = _canonical_skill_text(skill)
+    text = _canonical_skill_text(text)
     skill_tokens = _tokenize(skill)
     if skill_tokens and skill_tokens <= _tokenize(text):
         return True

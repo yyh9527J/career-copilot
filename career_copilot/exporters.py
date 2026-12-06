@@ -286,7 +286,15 @@ def _write_resume_pdf(path: Path, resume: dict, jd: dict, name: str = "",
             )
         font_name = "CJKResume"
     except Exception as exc:  # noqa: BLE001 - 字体损坏/格式不支持时明确失败
-        raise RuntimeError(f"中文字体注册失败：{font_path}") from exc
+        try:
+            probe = Path(font_path)
+            detail = f"size={probe.stat().st_size}, head={probe.read_bytes()[:12].hex()}"
+        except Exception:  # noqa: BLE001 - 诊断信息不能掩盖原始错误
+            detail = "size=?, head=?"
+        raise RuntimeError(
+            f"中文字体注册失败：{font_path} ({detail}; "
+            f"{type(exc).__name__}: {exc})"
+        ) from exc
 
     layout = layout or {}
     accent = str(layout.get("accent") or "#2563eb")

@@ -24,6 +24,7 @@ venv/
 
 # 真实岗位原始整理数据（第三方文本，只在本地用于测评）
 /eval/real_jd/jobs.local.json
+/eval/real_jd/label_template.csv
 
 # 测试与工具缓存
 .pytest_cache/
@@ -57,3 +58,12 @@ Thumbs.db
 # 本地锁文件（若使用 poetry/uv 可按需取消忽略）
 # poetry.lock
 # uv.lock
+/eval/real_jd/candidate.local.json
+/eval/real_jd/candidate.persona.json
+
+# 真实 JD 校准集（本地，不提交原始招聘文本）
+/eval/real_jd/jobs.calibration.json
+/eval/real_jd/labels.calibration.csv
+
+/eval/real_jd/jobs.all40.json
+/eval/real_jd/labels.all40.csv

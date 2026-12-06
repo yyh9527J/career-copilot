@@ -7,6 +7,7 @@
 - 经验 / 学历 10%。
 
 总分 = 100 × 加权和；≥75 推荐、60-74 可投、45-59 谨慎、<45 不建议。
+目标为 AI 应用岗时，40-59 记为谨慎：相邻技能多，避免把“差一点”的岗位直接判死。
 硬条件（只看某城市、低于某薪资不考虑）只在用户明确表达时启用，
 且只打标签、给出原因，不在结果里静默过滤。
 """
@@ -27,21 +28,145 @@ PROFILE_EVIDENCE = 0.8
 BONUS_MARKERS = ("加分", "优先", "更佳", "plus", "bonus", "了解", "可选", "nice to have")
 HARD_MARKERS = ("只看", "只考虑", "必须", "不接受", "不考虑", "硬性", "只接受")
 DEGREE_LABELS = {4: "博士", 3: "硕士", 2: "本科", 1: "大专", 0: "高中"}
-VERDICT_THRESHOLDS = (
-    (75, "recommend", "推荐"),
-    (60, "ok", "可投"),
-    (45, "cautious", "谨慎"),
-    (0, "avoid", "不建议"),
+AI_APP_CAUTIOUS_FLOOR = 40.0
+
+
+def verdict_for(score: int | float, cautious_floor: float = 45.0) -> tuple[str, str]:
+    """按分数返回 (verdict, 中文标签)；AI 应用目标可把谨慎线下调到 40。"""
+    value = float(score or 0)
+    if value >= 75:
+        return "recommend", "推荐"
+    if value >= 60:
+        return "ok", "可投"
+    if value >= cautious_floor:
+        return "cautious", "谨慎"
+    return "avoid", "不建议"
+
+
+ROLE_FAMILY_LABELS = {
+    "app": "AI 应用/Agent",
+    "test": "测试/质量",
+    "game": "游戏",
+    "algorithm": "算法/研究",
+    "backend": "后端/全栈",
+    "product": "产品",
+    "other": "其他",
+}
+# 目标为 AI 应用岗时，这些岗位族属于“方向不符”，不应只靠技能关键词给可投。
+DIRECTION_PENALTY = {"test": 40, "game": 40, "algorithm": 15, "backend": 10, "product": 10}
+
+
+def role_family(jd: dict) -> str:
+    """按标题给岗位族做粗分类；只用于方向门控，不替代语义理解。"""
+    title = str(jd.get("title") or "").lower()
+    text = f"{title} {jd.get('responsibilities') or ''} {jd.get('requirements') or ''}".lower()
+    if any(word in title for word in ("测试", "qa", "质量")):
+        return "test"
+    if "游戏" in title and any(word in title for word in ("算法", "ai", "研发")):
+        return "game"
+    if any(word in title for word in ("产品", "运营")):
+        return "product"
+    # “AI 全栈”仍算 AI 应用；“AI 后端/算法”按后端处理，避免误伤。
+    if "全栈" in title and "ai" in title:
+        return "app"
+    if any(word in title for word in ("全栈", "前端", "后端", "java", "go")):
+        return "backend"
+    # 算法/研究优先于 agent，避免“具身 agent 算法”被当成 Agent 应用。
+    if any(word in title for word in ("算法", "研究", "大模型", "具身", "机器人", "音频", "语音")):
+        return "algorithm"
+    if any(word in title for word in ("agent", "智能体", "ai应用", "ai 应用", "rag", "llm")):
+        return "app"
+    if any(word in text for word in ("agent", "智能体", "rag", "llm", "大模型应用")):
+        return "app"
+    return "other"
+
+
+_ALT_MARKERS = (
+    "至少一种", "至少一门", "至少一类", "至少一个", "任一",
+    "任意一种", "任意一门", "满足其一", "之一",
 )
 
 
-def verdict_for(score: int | float) -> tuple[str, str]:
-    """按分数返回 (verdict, 中文标签)。"""
-    value = float(score or 0)
-    for threshold, verdict, label in VERDICT_THRESHOLDS:
-        if value >= threshold:
-            return verdict, label
-    return "avoid", "不建议"
+def _alternative_groups(jd: dict, required: list[str]) -> list[list[str]]:
+    """把“Python/Java/TypeScript 至少一种”这类要求合并成一个技能组。
+
+    真实 JD 里大量出现“至少一种/任一/或”的技能并列；逐项当必备会把
+    “会 Python”误判成“缺 Java、缺 TypeScript”，从而系统性压低分数。
+    """
+    candidates: list[list[str]] = []
+    for line in jd.get("requirements") or []:
+        text = str(line)
+        has_alt = any(marker in text for marker in _ALT_MARKERS)
+        if not has_alt and "或" not in text:
+            continue
+        members = [skill for skill in required if skill_in_text(skill, text)]
+        if len(members) >= 2:
+            candidates.append(members)
+
+    groups: list[list[str]] = []
+    used: set[str] = set()
+    for members in candidates:
+        fresh = [skill for skill in members if skill not in used]
+        if len(fresh) >= 2:
+            groups.append(fresh)
+            used.update(fresh)
+    return groups
+
+
+def _schedule_penalty(jd: dict, prefs: dict | None) -> tuple[int, bool, str]:
+    """按每周到岗天数和实习月数扣分；6 天及以上直接判不建议。"""
+    prefs = prefs or {}
+    available_days = int(prefs.get("days_per_week") or 5)
+    available_months = float(prefs.get("months") or 6)
+    text = _jd_text(jd)
+
+    days = None
+    match = re.search(r"每周[^。；;]{0,20}?(\d)\s*天", text)
+    if match:
+        days = int(match.group(1))
+    months = None
+    match = re.search(
+        r"(?:连续|实习|至少|不少于)[^。；;]{0,12}?(\d+(?:\.\d+)?)\s*个?月", text
+    )
+    if match:
+        months = float(match.group(1))
+
+    blocked = False
+    penalty = 0
+    reasons: list[str] = []
+    if days is not None:
+        if days >= 6 and available_days < 6:
+            blocked = True
+            reasons.append(
+                f"每周到岗 {days} 天，超出你可用的 {available_days} 天；这是硬约束"
+            )
+        elif days > available_days:
+            # 5 天 vs 4 天不是小差距：每周少一天可用时间，直接扣一个档位。
+            penalty += 10
+            reasons.append(
+                f"每周到岗 {days} 天，高于你可用的 {available_days} 天"
+            )
+    if months is not None and months > available_months:
+        penalty += 5
+        reasons.append(
+            f"实习要求 {months:g} 个月，高于你可用的 {available_months:g} 个月"
+        )
+    return penalty, blocked, "；".join(reasons)
+
+
+def _direction_gate(jd: dict, target_family: str | None) -> tuple[int, str] | None:
+    """返回 (扣分, 原因)；仅当目标族是 AI 应用时拦截明确不符的岗位族。"""
+    if str(target_family or "").strip().lower() not in {"ai_app", "ai-app", "app"}:
+        return None
+    family = role_family(jd)
+    # AI 后端仍可能是 AI 应用邻近岗：只扣分、不判死；纯后端才由调用方判方向不符。
+    if family not in DIRECTION_PENALTY:
+        return None
+    reason = (
+        f"岗位方向为{ROLE_FAMILY_LABELS[family]}，与目标 AI 应用岗不一致；"
+        "技能关键词重合不代表方向匹配"
+    )
+    return DIRECTION_PENALTY[family], reason
 
 
 def skill_in_text(skill: str, text: str) -> bool:
@@ -274,11 +399,13 @@ def _experience_score(jd: dict, user_years: float,
 
 def score_match(jd: dict, profile_text: str,
                 project_profiles: list[dict] | None = None,
-                prefs: dict | None = None) -> dict:
+                prefs: dict | None = None,
+                target_family: str | None = None) -> dict:
     """计算单个岗位的结构化匹配结果。
 
     prefs 可包含：city / salary / degree（学历等级）/ years（工作年限）/
     hard_city / hard_salary。硬条件只影响 verdict 与原因，不过滤结果。
+    target_family="ai_app" 时，对测试/游戏/算法研究岗做方向门控。
     """
     prefs = prefs or {}
     jd_text = _jd_text(jd)
@@ -298,15 +425,31 @@ def score_match(jd: dict, profile_text: str,
         for skill in skills
     }
     matched = [skill for skill in skills if evidence[skill] > 0]
-    missing_required = [skill for skill in required if evidence[skill] == 0]
+    groups = _alternative_groups(jd, required)
+    grouped = {skill for group in groups for skill in group}
+    required_units: list[tuple[list[str], bool]] = [
+        (group, True) for group in groups
+    ]
+    required_units += [([skill], False) for skill in required if skill not in grouped]
+    missing_required = []
+    for members, is_group in required_units:
+        if max(evidence[skill] for skill in members) == 0:
+            label = "/".join(members) + ("（至少一种）" if is_group else "")
+            missing_required.append(label)
     missing_bonus = [skill for skill in bonus if evidence[skill] == 0]
 
-    if required and bonus:
-        required_cov = sum(evidence[skill] for skill in required) / len(required)
+    required_cov = 0.0
+    if required_units:
+        required_cov = sum(
+            max(evidence[skill] for skill in members)
+            for members, _is_group in required_units
+        ) / len(required_units)
+
+    if required_units and bonus:
         bonus_cov = sum(evidence[skill] for skill in bonus) / len(bonus)
         tech = REQUIRED_SKILL_WEIGHT * required_cov + BONUS_SKILL_WEIGHT * bonus_cov
-    elif required:
-        tech = sum(evidence[skill] for skill in required) / len(required)
+    elif required_units:
+        tech = required_cov
     elif bonus:
         tech = sum(evidence[skill] for skill in bonus) / len(bonus)
     else:
@@ -367,14 +510,45 @@ def score_match(jd: dict, profile_text: str,
         hard_blocked = True
         reasons.insert(0, f"硬条件未满足：期望薪资 {prefs.get('salary')} 以上")
 
-    verdict, label = verdict_for(score)
+    direction_blocked = False
+    family = role_family(jd)
+    gate = _direction_gate(jd, target_family)
+    if gate:
+        penalty, direction_reason = gate
+        score = max(0, score - penalty)
+        # 产品岗和“AI 后端”是邻近方向：扣分但不判死；测试/游戏/算法/纯后端仍判方向不符。
+        soft_direction = family == "product" or (
+            family == "backend" and "ai" in str(jd.get("title") or "").lower()
+        )
+        direction_blocked = not soft_direction
+        reasons.insert(0, direction_reason)
+
+    schedule_penalty, schedule_blocked, schedule_reason = _schedule_penalty(jd, prefs)
+    if schedule_penalty:
+        score = max(0, score - schedule_penalty)
+    if schedule_reason:
+        reasons.append(schedule_reason)
+
+    cautious_floor = (
+        AI_APP_CAUTIOUS_FLOOR
+        if str(target_family or "").strip().lower() in {"ai_app", "ai-app", "app"}
+        else 45.0
+    )
+    verdict, label = verdict_for(score, cautious_floor=cautious_floor)
     if hard_blocked:
+        verdict, label = "avoid", "不建议"
+    if direction_blocked:
+        verdict, label = "avoid", "不建议"
+    if schedule_blocked:
         verdict, label = "avoid", "不建议"
 
     return {
         "score": score,
         "verdict": verdict,
         "verdict_label": label,
+        "role_family": family,
+        "direction_blocked": direction_blocked,
+        "schedule_blocked": schedule_blocked,
         "dimensions": {
             key: int(round(value * 100)) for key, value in dimensions.items()
         },

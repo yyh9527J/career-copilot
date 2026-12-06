@@ -31,7 +31,8 @@ def test_verdict_thresholds():
     assert verdict_for(80) == ("recommend", "推荐")
     assert verdict_for(65) == ("ok", "可投")
     assert verdict_for(50) == ("cautious", "谨慎")
-    assert verdict_for(20) == ("avoid", "不建议")
+    assert verdict_for(44) == ("avoid", "不建议")
+    assert verdict_for(44, cautious_floor=40) == ("cautious", "谨慎")
 
 
 def test_missing_required_skills_lower_score():
@@ -102,3 +103,110 @@ def test_build_family_jd_keeps_common_skills():
     assert "Java" in family["skills"]
     assert family["family"]["jobs"] == 3
     assert family["title"] == "Java 后端"
+
+
+def test_ai_app_target_blocks_test_role_even_with_skill_overlap():
+    job = _jd(
+        title="测试开发实习生",
+        skills=["Python", "Agent", "Prompt Engineering", "评测"],
+        responsibilities=["搭建测试平台与自动化用例"],
+        requirements=["熟悉 Python、Agent、Prompt Engineering、评测"],
+    )
+    profile = "熟悉 Python、Agent、Prompt Engineering、评测，做过测试平台"
+    generic = score_match(job, profile)
+    targeted = score_match(job, profile, target_family="ai_app")
+    assert generic["direction_blocked"] is False
+    assert targeted["role_family"] == "test"
+    assert targeted["direction_blocked"] is True
+    assert targeted["verdict"] == "avoid"
+    assert targeted["score"] < generic["score"]
+    assert any("方向" in reason for reason in targeted["reasons"])
+
+
+def test_ai_app_target_keeps_app_role_unblocked():
+    job = _jd(
+        title="AI 应用开发实习生",
+        skills=["Python", "RAG", "Agent"],
+        responsibilities=["开发 RAG 问答与 Agent 工具"],
+        requirements=["熟悉 Python、RAG、Agent"],
+    )
+    result = score_match(job, "熟悉 Python、RAG、Agent", target_family="ai_app")
+    assert result["role_family"] == "app"
+    assert result["direction_blocked"] is False
+    assert result["verdict"] != "avoid"
+
+
+def test_alternative_skill_list_counts_as_one_requirement():
+    job = _jd(
+        title="AI 应用开发实习生",
+        skills=["Python", "Java", "TypeScript"],
+        responsibilities=["开发 AI 应用"],
+        requirements=["熟悉 Python/Java/TypeScript 中至少一种编程语言"],
+    )
+    result = score_match(
+        job, "熟悉 Python，做过 AI 应用", target_family="ai_app",
+        prefs={"city": "北京", "days_per_week": 4, "months": 6},
+    )
+    assert result["missing_skills"] == []
+    assert result["tech_coverage"] >= 80
+
+
+def test_six_day_internship_is_hard_blocked():
+    job = _jd(
+        title="AI 应用开发实习生",
+        skills=["Python", "Agent"],
+        responsibilities=["开发 AI 应用"],
+        requirements=["熟悉 Python、Agent", "每周需在岗 6 天，连续实习 3 个月"],
+    )
+    result = score_match(
+        job, "熟悉 Python、Agent，做过 AI 应用", target_family="ai_app",
+        prefs={"city": "北京", "days_per_week": 4, "months": 6},
+    )
+    assert result["schedule_blocked"] is True
+    assert result["verdict"] == "avoid"
+    assert any("6 天" in reason for reason in result["reasons"])
+
+
+def test_product_role_is_soft_direction_penalty():
+    job = _jd(
+        title="AI 产品实习生",
+        skills=["Agent", "LLM", "数据分析"],
+        responsibilities=["做 AI 产品需求与用户研究"],
+        requirements=["了解 Agent、LLM、数据分析"],
+    )
+    result = score_match(
+        job, "熟悉 Agent、LLM、数据分析，做过产品项目", target_family="ai_app",
+        prefs={"city": "北京", "days_per_week": 4, "months": 6},
+    )
+    assert result["role_family"] == "product"
+    assert result["direction_blocked"] is False
+    assert result["verdict"] != "avoid"
+
+
+def test_ai_backend_is_soft_direction_penalty():
+    job = _jd(
+        title="AI 后端开发实习生",
+        skills=["Python", "FastAPI", "MySQL"],
+        responsibilities=["开发 AI 服务后端"],
+        requirements=["熟悉 Python、FastAPI、MySQL"],
+    )
+    result = score_match(
+        job, "熟悉 Python、FastAPI、MySQL，做过后端", target_family="ai_app",
+        prefs={"city": "北京", "days_per_week": 4, "months": 6},
+    )
+    assert result["role_family"] == "backend"
+    assert result["direction_blocked"] is False
+    assert result["verdict"] != "avoid"
+
+
+def test_ai_app_target_marks_plain_fullstack_as_backend():
+    job = _jd(
+        title="全栈研发工程师",
+        skills=["Python", "SQL", "Git", "FastAPI"],
+        responsibilities=["开发业务系统前后端"],
+        requirements=["熟悉 Python、SQL、Git、FastAPI"],
+    )
+    result = score_match(job, "熟悉 Python、SQL、Git、FastAPI", target_family="ai_app")
+    assert result["role_family"] == "backend"
+    assert result["direction_blocked"] is True
+    assert result["verdict"] == "avoid"

@@ -4,7 +4,7 @@
 
 ## 数据来源
 
-- 原始素材来自用户提供的 18 个真实岗位文本，位于仓库外的 `真实岗位.txt`。
+- 原始素材来自用户提供的 40 个真实岗位文本（18 条校准 + 22 条扩展），位于仓库外的 `真实岗位.txt`。
 - 仓库只保留匿名化的 `candidate.json` 和 `jobs.sample.jsonl`；真实岗位整理后的
   `jobs.local.json` 默认不提交，避免把第三方招聘文本和公司信息直接公开。
 - 简历照片和 OCR 结果包含个人信息，只保存在本地 `.tmp/`，不进入仓库。
@@ -17,9 +17,21 @@ python eval/run_real_jd.py --jobs eval/real_jd/jobs.sample.jsonl
 python eval/run_real_jd.py --json
 ```
 
-`jobs.local.json` 是由真实岗位文本整理出的结构化数组，字段为
-`id/company/title/city/skills/responsibilities/requirements`。若要复现 18 个岗位的
-结果，把整理后的文件放在该路径即可；没有该文件时用 sample 做流程冒烟。
+`jobs.local.json` / `jobs.all40.json` 是由真实岗位文本整理出的结构化数组，字段为
+`id/company/title/city/skills/responsibilities/requirements`。可用仓库内的解析脚本
+从仓库外源文件重建（先把 `--source` 换成你的本地路径）：
+
+```bash
+python scripts/parse_real_jds.py --source "C:/path/to/真实岗位.txt"
+```
+
+脚本还会生成 `label_template.csv`（含 `id/company/title/city/is_ai_app/fit_label/skills/notes`），
+供人工逐条确认 `fit_label`：`可投` = 背景匹配、会投；`谨慎` = 有 gap 但可尝试；
+`不建议` = 方向/硬条件不符。
+标注前先读 [LABELING.md](LABELING.md)，并固定参照候选人；仓库里的 `candidate.json` 是样本“李同学”，不是你的真实简历。`is_ai_app` 只是按岗位名的初筛，不是最终标签。
+两份文件都只保存在本地，不提交。
+若要复现 40 个岗位的结果，把整理后的 `jobs.local.json` 放在该路径即可；没有该文件时用
+sample 做流程冒烟。
 
 ## 指标
 

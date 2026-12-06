@@ -59,8 +59,9 @@ def run_benchmark(jobs: list[dict], candidate: dict) -> dict:
     projects = candidate.get("projects") or []
     prefs = candidate.get("prefs") or {}
     rows = []
+    target_family = str(candidate.get("target_family") or "").strip() or None
     for job in jobs:
-        scored = score_match(job, profile, projects, prefs)
+        scored = score_match(job, profile, projects, prefs, target_family=target_family)
         lexical = match_profile(profile, job)
         rows.append({
             "id": job["id"],
@@ -69,6 +70,8 @@ def run_benchmark(jobs: list[dict], candidate: dict) -> dict:
             "family": _family(str(job.get("title") or "")),
             "score": scored["score"],
             "verdict": scored["verdict_label"],
+            "role_family": scored.get("role_family", ""),
+            "direction_blocked": bool(scored.get("direction_blocked")),
             "tech_coverage": scored["tech_coverage"],
             "lexical_score": lexical["score"],
             "matched_skills": scored["matched_skills"],

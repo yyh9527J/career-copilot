@@ -71,6 +71,9 @@ def role_family(jd: dict) -> str:
         return "app"
     if any(word in title for word in ("全栈", "前端", "后端", "java", "go")):
         return "backend"
+    # “大模型应用/大模型开发”是应用岗，不是算法研究；先于“大模型”关键词判断。
+    if any(word in title for word in ("大模型应用", "大模型开发", "llm应用", "llm 应用")):
+        return "app"
     # 算法/研究优先于 agent，避免“具身 agent 算法”被当成 Agent 应用。
     if any(word in title for word in ("算法", "研究", "大模型", "具身", "机器人", "音频", "语音")):
         return "algorithm"
@@ -264,6 +267,11 @@ def degree_rank(value: str) -> int:
     return -1
 
 
+def jd_education(jd: dict) -> str:
+    """兼容手工 JD 的 education 与解析产物的 degree 字段。"""
+    return str(jd.get("education") or jd.get("degree") or "")
+
+
 def best_degree(profile_fields: dict | None) -> int:
     """从结构化教育经历里取最高学历等级。"""
     ranks = [
@@ -404,7 +412,7 @@ def _experience_score(jd: dict, user_years: float,
                 f"经验要求 {jd.get('experience')}，你目前约 {user_years:g} 年"
             )
 
-    jd_degree = degree_rank(str(jd.get("education") or ""))
+    jd_degree = degree_rank(jd_education(jd))
     if jd_degree < 0 or user_degree < 0:
         edu_ratio = 0.6
     elif user_degree >= jd_degree:
@@ -412,12 +420,12 @@ def _experience_score(jd: dict, user_years: float,
     elif user_degree == jd_degree - 1:
         edu_ratio = 0.5
         reasons.append(
-            f"学历要求 {jd.get('education')}，你目前是 {DEGREE_LABELS.get(user_degree, '其他')}"
+            f"学历要求 {jd_education(jd)}，你目前是 {DEGREE_LABELS.get(user_degree, '其他')}"
         )
     else:
         edu_ratio = 0.2
         reasons.append(
-            f"学历要求 {jd.get('education')}，你目前是 {DEGREE_LABELS.get(user_degree, '其他')}"
+            f"学历要求 {jd_education(jd)}，你目前是 {DEGREE_LABELS.get(user_degree, '其他')}"
         )
     return 0.6 * exp_ratio + 0.4 * edu_ratio, reasons
 
@@ -535,6 +543,24 @@ def score_match(jd: dict, profile_text: str,
         hard_blocked = True
         reasons.insert(0, f"硬条件未满足：期望薪资 {prefs.get('salary')} 以上")
 
+    degree_blocked = False
+    edu_text = jd_education(jd)
+    jd_degree = degree_rank(edu_text)
+    user_degree = int(prefs.get("degree", -1))
+    if (
+        jd_degree >= 3
+        and user_degree >= 0
+        and user_degree < jd_degree
+        and "本科" not in edu_text
+    ):
+        degree_blocked = True
+        score = min(score, 35)
+        reasons.insert(
+            0,
+            f"学历门槛：岗位要求 {edu_text}，当前是 "
+            f"{DEGREE_LABELS.get(user_degree, '其他')}",
+        )
+
     direction_blocked = False
     family = role_family(jd)
     gate = _direction_gate(jd, target_family)
@@ -564,6 +590,8 @@ def score_match(jd: dict, profile_text: str,
         verdict, label = "avoid", "不建议"
     if direction_blocked:
         verdict, label = "avoid", "不建议"
+    if degree_blocked:
+        verdict, label = "avoid", "不建议"
     if schedule_blocked:
         verdict, label = "avoid", "不建议"
 
@@ -574,6 +602,7 @@ def score_match(jd: dict, profile_text: str,
         "role_family": family,
         "direction_blocked": direction_blocked,
         "schedule_blocked": schedule_blocked,
+        "degree_blocked": degree_blocked,
         "dimensions": {
             key: int(round(value * 100)) for key, value in dimensions.items()
         },
@@ -670,7 +699,7 @@ def build_family_jd(jds: list[dict]) -> dict:
         experience = max(parsed_years, key=lambda item: item[0][0])[1]
 
     degrees = [
-        (degree_rank(str(jd.get("education") or "")), str(jd.get("education") or ""))
+        (degree_rank(jd_education(jd)), jd_education(jd))
         for jd in jds
     ]
     parsed_degrees = [(rank, label) for rank, label in degrees if rank >= 0]

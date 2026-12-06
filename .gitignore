@@ -67,3 +67,11 @@ Thumbs.db
 
 /eval/real_jd/jobs.all40.json
 /eval/real_jd/labels.all40.csv
+/eval/real_jd/jobs.holdout10.json
+/eval/real_jd/labels.holdout10.csv
+/eval/real_jd/jobs.holdout_b.json
+/eval/real_jd/labels.holdout_b.csv
+/eval/real_jd/HOLDOUT_B.md
+/eval/real_jd/jobs.holdout_c.json
+/eval/real_jd/labels.holdout_c.csv
+/eval/real_jd/HOLDOUT_C.md

@@ -229,6 +229,58 @@ def test_skill_synonyms_match_across_jd_and_profile():
     assert set(result["matched_skills"]) == {"Golang", "FunctionCall", "大模型"}
 
 
+def test_degree_field_is_used_when_education_absent():
+    job = _jd(education="")
+    job["degree"] = "硕士"
+    result = score_match(
+        job,
+        "熟悉 Java 与 Redis，本科在读",
+        prefs={"degree": 2},
+    )
+    assert any("学历要求 硕士" in reason for reason in result["reasons"])
+
+
+def test_master_only_degree_is_hard_blocked_for_bachelor():
+    job = _jd(education="硕士")
+    result = score_match(
+        job,
+        "熟悉 Java 与 Redis，本科在读",
+        prefs={"degree": 2},
+    )
+    assert result["degree_blocked"] is True
+    assert result["verdict"] == "avoid"
+    assert result["score"] <= 35
+
+
+def test_llm_app_development_is_app_not_algorithm():
+    job = _jd(
+        title="AI 大模型应用开发实习生",
+        skills=["Python", "LLM", "RAG", "Agent"],
+        responsibilities=["开发大模型应用与知识库问答"],
+        requirements=["熟悉 Python、LLM、RAG、Agent"],
+    )
+    result = score_match(
+        job, "熟悉 Python、LLM、RAG、Agent，做过大模型应用",
+        target_family="ai_app",
+        prefs={"city": "上海", "days_per_week": 4, "months": 6},
+    )
+    assert result["role_family"] == "app"
+    assert result["direction_blocked"] is False
+    assert result["verdict"] != "avoid"
+
+    algorithm = score_match(
+        _jd(
+            title="大模型算法工程师",
+            skills=["Python", "PyTorch", "LLM"],
+            responsibilities=["做大模型训练与算法研究"],
+            requirements=["熟悉 Python、PyTorch、LLM"],
+        ),
+        "熟悉 Python、PyTorch、LLM，做过算法研究",
+        target_family="ai_app",
+    )
+    assert algorithm["role_family"] == "algorithm"
+
+
 def test_ai_app_target_marks_plain_fullstack_as_backend():
     job = _jd(
         title="全栈研发工程师",

@@ -235,8 +235,9 @@ curl -X POST http://127.0.0.1:8010/resume \
 ```bash
 pip install -r requirements-dev.txt
 python -m pytest -q                       # 295 tests
-ruff check career_copilot web eval tests cli.py
+ruff check career_copilot web eval tests scripts cli.py
 
+python scripts/check_public_demo.py       # 部署后验收公网 Demo
 python eval/run_eval.py                   # 4 个合成 golden cases
 python eval/run_eval.py --cases eval/style_cases.jsonl
 python eval/run_real_jd.py                # 18 个真实 JD 的离线匹配（本地数据）

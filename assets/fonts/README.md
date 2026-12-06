@@ -1,7 +1,7 @@
 # 内置中文字体
 
-`NotoSansSC-Regular.ttf` 是 Noto Sans SC 的静态子集（SIL Open Font License 1.1），
-随仓库分发，保证没有系统中文字体的云环境也能正确导出 PDF。
+字体文件已放入 `career_copilot/assets/fonts/NotoSansSC-Regular.ttf`，随 Python 包一起发布，
+保证没有系统中文字体的云环境也能正确导出 PDF。
 
 - 上游：https://github.com/google/fonts/tree/main/ofl/notosanssc
 - 许可证：见同目录 `OFL.txt`

@@ -184,10 +184,14 @@ def write_resume(path: Path, fmt: str, resume: dict, jd: dict, name: str = "",
     return path
 
 
+_PACKAGE_FONT_DIR = Path(__file__).resolve().parent / "assets" / "fonts"
+_BUNDLED_FONT = _PACKAGE_FONT_DIR / "NotoSansSC-Regular.ttf"
+
+
 def _find_cjk_bold_font() -> str | None:
     """查找系统中可用的中文粗体路径。"""
     candidates = [
-        # 优先使用系统粗体；云环境没有系统字体时，再用仓库分发的 Noto Sans SC
+        # 优先使用系统粗体；云环境没有系统字体时，再用包内分发的 Noto Sans SC
         # 常规字重兜底（ReportLab 不会合成粗体，但至少保证中文不丢字）。
         "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
         "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
@@ -195,6 +199,7 @@ def _find_cjk_bold_font() -> str | None:
         "/usr/share/fonts/truetype/noto/NotoSansCJK-Bold.ttc",
         "C:/Windows/Fonts/msyhbd.ttc",
         "C:/Windows/Fonts/simhei.ttf",
+        str(_BUNDLED_FONT),
         str(Path(__file__).resolve().parents[1] / "assets" / "fonts" / "NotoSansSC-Regular.ttf"),
     ]
     for path in candidates:
@@ -204,9 +209,10 @@ def _find_cjk_bold_font() -> str | None:
 
 
 def _find_cjk_font() -> str | None:
-    """查找系统中可用的中文字体路径。"""
+    """查找中文字体；优先使用随 Python 包分发的字体，确保云构建一定带上。"""
     candidates = [
-        # 随仓库分发的 Noto Sans SC（OFL），保证无系统字体的云环境也能导出中文
+        # 字体放在 career_copilot/assets 内，Docker 的 COPY career_copilot 会一并复制。
+        str(_BUNDLED_FONT),
         str(Path(__file__).resolve().parents[1] / "assets" / "fonts" / "NotoSansSC-Regular.ttf"),
         "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
         "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
@@ -248,37 +254,39 @@ def _write_resume_pdf(path: Path, resume: dict, jd: dict, name: str = "",
         raise RuntimeError("导出 PDF 需要安装 reportlab：pip install reportlab") from exc
 
     font_path = _find_cjk_font()
-    font_name = "Helvetica"
-    bold_font_name = "Helvetica-Bold"
-    if font_path:
-        try:
-            pdfmetrics.registerFont(TTFont("CJKResume", font_path, subfontIndex=0))
-            bold_path = _find_cjk_bold_font()
-            if bold_path:
-                pdfmetrics.registerFont(
-                    TTFont("CJKResume-Bold", bold_path, subfontIndex=0)
-                )
-                pdfmetrics.registerFontFamily(
-                    "CJKResume",
-                    normal="CJKResume",
-                    bold="CJKResume-Bold",
-                    italic="CJKResume",
-                    boldItalic="CJKResume-Bold",
-                )
-                bold_font_name = "CJKResume-Bold"
-            else:
-                # 没有独立粗体时用同一份中文字体，避免标题回退到 Helvetica
-                bold_font_name = "CJKResume"
-                pdfmetrics.registerFontFamily(
-                    "CJKResume",
-                    normal="CJKResume",
-                    bold="CJKResume",
-                    italic="CJKResume",
-                    boldItalic="CJKResume",
-                )
-            font_name = "CJKResume"
-        except Exception:  # noqa: BLE001 - 字体注册失败则退回默认字体
-            font_name = "Helvetica"
+    if not font_path:
+        raise RuntimeError(
+            "未找到中文 PDF 字体；请确认 career_copilot/assets/fonts/"
+            "NotoSansSC-Regular.ttf 已随包发布，或安装 fonts-noto-cjk"
+        )
+    try:
+        pdfmetrics.registerFont(TTFont("CJKResume", font_path, subfontIndex=0))
+        bold_path = _find_cjk_bold_font()
+        if bold_path:
+            pdfmetrics.registerFont(
+                TTFont("CJKResume-Bold", bold_path, subfontIndex=0)
+            )
+            pdfmetrics.registerFontFamily(
+                "CJKResume",
+                normal="CJKResume",
+                bold="CJKResume-Bold",
+                italic="CJKResume",
+                boldItalic="CJKResume-Bold",
+            )
+            bold_font_name = "CJKResume-Bold"
+        else:
+            # 没有独立粗体时用同一份中文字体，避免标题回退到 Helvetica
+            bold_font_name = "CJKResume"
+            pdfmetrics.registerFontFamily(
+                "CJKResume",
+                normal="CJKResume",
+                bold="CJKResume",
+                italic="CJKResume",
+                boldItalic="CJKResume",
+            )
+        font_name = "CJKResume"
+    except Exception as exc:  # noqa: BLE001 - 字体损坏/格式不支持时明确失败
+        raise RuntimeError(f"中文字体注册失败：{font_path}") from exc
 
     layout = layout or {}
     accent = str(layout.get("accent") or "#2563eb")

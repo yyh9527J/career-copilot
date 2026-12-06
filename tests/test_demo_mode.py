@@ -5,8 +5,10 @@ from __future__ import annotations
 import io
 
 import pdfplumber
+import pytest
 from fastapi.testclient import TestClient
 
+from career_copilot import exporters
 from web.main import create_app
 
 
@@ -116,3 +118,10 @@ def test_demo_mode_disables_admin_endpoints(settings):
     assert home.status_code == 200
     assert home.headers["x-content-type-options"] == "nosniff"
     assert home.headers["x-frame-options"] == "DENY"
+
+
+def test_pdf_export_fails_loudly_without_cjk_font(monkeypatch, tmp_path):
+    """没有中文字体时必须报错，不能静默导出 Helvetica 乱码 PDF。"""
+    monkeypatch.setattr(exporters, "_find_cjk_font", lambda: None)
+    with pytest.raises(RuntimeError, match="未找到中文 PDF 字体"):
+        exporters._write_resume_pdf(tmp_path / "resume.pdf", {}, {})

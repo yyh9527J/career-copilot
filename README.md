@@ -16,7 +16,7 @@
 - **每条 claim 都能回到素材**：数字、强表述、技能会进入证据台账，缺依据时标为「待核对」，不悄悄编造。
 - **零 Key 也能跑**：`DEMO_MODE=1` 使用固定虚构数据走通搜索 → 生成 → 下载，方便演示和录屏。
 
-> 在线 Demo：<https://zeroth-whippet-d5gy2tni0a57222c6-1552142281.ap-shanghai.app.tcloudbase.com/>（零 Key，`DEMO_MODE=1`）。本地运行方式见 [部署文档](docs/deployment.md)。
+> 在线 Demo：<https://career-copilot-auto-360766-7-1552142281.sh.run.tcloudbase.com>（零 Key，`DEMO_MODE=1`）。本地运行方式见 [部署文档](docs/deployment.md)。
 
 ---
 
@@ -55,7 +55,7 @@ python -m uvicorn web.main:app --host 127.0.0.1 --port 8010
 | 模型说「精通 Java」就写进去 | 技能、数字、强表述逐条对回用户素材；缺证据标为待核对 |
 | 所有岗位共用一份简历 | 按岗位选 8 类版式，技术岗另有真实公司 Logo 与品牌色标题条 |
 | 搜索只调一个网页 API | 多查询扩展 + 正规站点定向 + 去重 + 来源分级 + 站内搜索兜底 |
-| 只有一段 prompt，没有回归 | 294 离线测试；4+2 个 golden cases；18 个真实 JD 的离线/在线基准 |
+| 只有一段 prompt，没有回归 | 295 离线测试；4+2 个 golden cases；18 个真实 JD 的离线/在线基准 |
 | Demo 需要先配 Key | `DEMO_MODE=1` 固定数据跑通完整流程，无 Key、无外网 |
 
 ---
@@ -181,7 +181,7 @@ career_copilot/
 └── prompts.py           集中管理的提示词
 
 web/                     FastAPI + 单页前端
-tests/                   294 离线测试
+tests/                   295 离线测试
 eval/                    离线评测、真实 JD 基准、写法样本
 ```
 
@@ -234,7 +234,7 @@ curl -X POST http://127.0.0.1:8010/resume \
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest -q                       # 294 tests
+python -m pytest -q                       # 295 tests
 ruff check career_copilot web eval tests cli.py
 
 python eval/run_eval.py                   # 4 个合成 golden cases

@@ -44,11 +44,13 @@ def test_trace_store_records_failure(tmp_path):
 
 def test_metrics_endpoint_after_demo_run(settings):
     settings.demo_mode = True
+    settings.app_api_token = "test-token"
     client = TestClient(create_app(settings, llm=None))
+    headers = {"X-API-Token": "test-token"}
     run = client.post("/run", json={
         "description": "AI 应用开发实习",
         "profile": "",
-    })
+    }, headers=headers)
     assert run.status_code == 200
     session_id = run.json()["session_id"]
 
@@ -57,10 +59,10 @@ def test_metrics_endpoint_after_demo_run(settings):
         "indexes": [0],
         "profile": "",
         "mode": "targeted",
-    })
+    }, headers=headers)
     assert generated.status_code == 200, generated.text
 
-    metrics = client.get("/metrics")
+    metrics = client.get("/metrics", headers=headers)
     assert metrics.status_code == 200
     data = metrics.json()
     assert data["runs"] >= 1

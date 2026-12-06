@@ -187,14 +187,15 @@ def write_resume(path: Path, fmt: str, resume: dict, jd: dict, name: str = "",
 def _find_cjk_bold_font() -> str | None:
     """查找系统中可用的中文粗体路径。"""
     candidates = [
-        # 随仓库分发的 Noto Sans SC（OFL），保证无系统字体的云环境也能导出中文
-        str(Path(__file__).resolve().parents[1] / "assets" / "fonts" / "NotoSansSC-Regular.ttf"),
+        # 优先使用系统粗体；云环境没有系统字体时，再用仓库分发的 Noto Sans SC
+        # 常规字重兜底（ReportLab 不会合成粗体，但至少保证中文不丢字）。
         "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
         "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
         "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
         "/usr/share/fonts/truetype/noto/NotoSansCJK-Bold.ttc",
         "C:/Windows/Fonts/msyhbd.ttc",
         "C:/Windows/Fonts/simhei.ttf",
+        str(Path(__file__).resolve().parents[1] / "assets" / "fonts" / "NotoSansSC-Regular.ttf"),
     ]
     for path in candidates:
         if Path(path).is_file():
